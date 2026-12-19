@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { motion } from 'framer-motion';
 import { QrCode, Sparkles, Users } from 'lucide-react';
 import type { Participant } from '@/lib/types';
@@ -64,6 +65,21 @@ function DecorativeQrSvg() {
 export function TvLobbyScene({ participants, playUrl }: TvLobbySceneProps) {
   const googleStartUrl = getGoogleStartUrl('XMAS26', '/play');
   const qrTarget = googleStartUrl;
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    QRCode.toDataURL(qrTarget, { width: 220, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [qrTarget]);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center" data-enter="">
       {/* Left: Frozen Aurora Title & QR Join Ice Slab */}
@@ -89,7 +105,15 @@ export function TvLobbyScene({ participants, playUrl }: TvLobbySceneProps) {
         {/* QR Join Liquid Ice Slab (zero backdrop-filter for TCL 40S5K_N) */}
         <div className="ice-slab-tv rounded-3xl p-5 w-full max-w-lg flex flex-col sm:flex-row items-center gap-5">
           <div className="relative">
-            <DecorativeQrSvg />
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt="QR Code สำหรับเข้าหน้า /play"
+                className="h-40 w-40 rounded-xl bg-white p-2 border-2 border-aurora-emerald shadow-sm shrink-0"
+              />
+            ) : (
+              <DecorativeQrSvg />
+            )}
             <span className="crimson-seal absolute -top-2.5 -right-2.5 h-8 w-8 rounded-full text-aurora-gold text-[10px] font-display font-extrabold flex items-center justify-center border border-aurora-gold/60">
               26
             </span>

@@ -56,6 +56,17 @@ export type PartyAction =
       participant: Participant;
     }
   | {
+      type: 'UPDATE_PARTICIPANT';
+      participantId: string;
+      name?: string;
+      costumeName?: string;
+      avatarUrl?: string;
+    }
+  | {
+      type: 'REMOVE_PARTICIPANT';
+      participantId: string;
+    }
+  | {
       type: 'UPDATE_COSTUME';
       participantId: string;
       costumeName: string;
@@ -167,6 +178,48 @@ export function partyReducer(
       return bump(state, {
         participants: nextParticipants,
         giftPairs: nextGiftPairs,
+        room: {
+          ...state.room,
+          activeGiftIndex: anyGiftOpened ? state.room.activeGiftIndex : null,
+        },
+      });
+    }
+
+    case 'UPDATE_PARTICIPANT': {
+      return bump(state, {
+        participants: state.participants.map((p) =>
+          p.id === action.participantId
+            ? {
+                ...p,
+                name: action.name?.trim() || p.name,
+                costumeName: action.costumeName ?? p.costumeName,
+                avatarUrl: action.avatarUrl ?? p.avatarUrl,
+              }
+            : p
+        ),
+      });
+    }
+
+    case 'REMOVE_PARTICIPANT': {
+      const nextParticipants = state.participants.filter(
+        (p) => p.id !== action.participantId
+      );
+      const anyGiftOpened = state.giftPairs.some((g) => g.isOpened);
+      const nextGiftPairs = anyGiftOpened
+        ? state.giftPairs.filter(
+            (g) =>
+              g.giverId !== action.participantId &&
+              g.receiverId !== action.participantId
+          )
+        : generateDerangementPairs(nextParticipants.map((p) => p.id));
+      return bump(state, {
+        participants: nextParticipants,
+        costumeVotes: state.costumeVotes.filter(
+          (v) => v.voterId !== action.participantId && v.targetId !== action.participantId
+        ),
+        giftPairs: nextGiftPairs,
+        photos: state.photos.filter((ph) => ph.uploaderId !== action.participantId),
+        memories: state.memories.filter((m) => m.authorId !== action.participantId),
         room: {
           ...state.room,
           activeGiftIndex: anyGiftOpened ? state.room.activeGiftIndex : null,
@@ -591,6 +644,11 @@ export interface PartyContextValue {
     costumeName?: string,
     costumePhotoUrl?: string
   ) => Participant;
+  updateParticipant: (
+    participantId: string,
+    updates: { name?: string; costumeName?: string; avatarUrl?: string }
+  ) => void;
+  removeParticipant: (participantId: string) => void;
   updateCostume: (
     participantId: string,
     costumeName: string,
@@ -983,6 +1041,18 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
           await refreshFromBackend();
         });
         return participant;
+      },
+      updateParticipant: (participantId, updates) => {
+        dispatchLocal({
+          type: 'UPDATE_PARTICIPANT',
+          participantId,
+          name: updates.name,
+          costumeName: updates.costumeName,
+          avatarUrl: updates.avatarUrl,
+        });
+      },
+      removeParticipant: (participantId) => {
+        dispatchLocal({ type: 'REMOVE_PARTICIPANT', participantId });
       },
       updateCostume: (participantId, costumeName, costumePhotoUrl) => {
         dispatchLocal({

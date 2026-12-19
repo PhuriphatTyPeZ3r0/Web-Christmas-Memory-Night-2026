@@ -39,6 +39,9 @@ export function HostSceneControls() {
   const {
     state,
     setScene,
+    addParticipant,
+    updateParticipant,
+    removeParticipant,
     setCostumeRevealed,
     resetCostumeVotes,
     setActiveGame,
@@ -130,6 +133,66 @@ export function HostSceneControls() {
                   {p.costumeName || 'ยังไม่ลงทะเบียนชุด'}
                 </span>
               ))}
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-aurora-rim/20">
+              <p className="text-xs font-bold text-aurora-emerald uppercase tracking-wider">
+                จัดการรายชื่อ (Admin CRUD)
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="ชื่อผู้เข้าร่วมใหม่"
+                  className="flex-1 rounded-xl border border-aurora-rim/30 px-3 py-2 text-sm"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const val = (e.target as HTMLInputElement).value.trim();
+                      if (val) {
+                        addParticipant(val);
+                        (e.target as HTMLInputElement).value = '';
+                      }
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const input = (e.currentTarget.previousElementSibling as HTMLInputElement);
+                    const val = input.value.trim();
+                    if (val) {
+                      addParticipant(val);
+                      input.value = '';
+                    }
+                  }}
+                  className="tactile-btn min-h-[40px] rounded-xl bg-aurora-emerald text-white px-4 text-sm font-bold"
+                >
+                  เพิ่ม
+                </button>
+              </div>
+              <div className="space-y-2">
+                {participants.map((p) => (
+                  <div key={p.id} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      defaultValue={p.name}
+                      className="flex-1 rounded-xl border border-aurora-rim/30 px-3 py-2 text-sm"
+                      onBlur={(e) => {
+                        const val = e.target.value.trim();
+                        if (val && val !== p.name) {
+                          updateParticipant(p.id, { name: val });
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeParticipant(p.id)}
+                      className="tactile-btn min-h-[40px] rounded-xl bg-aurora-crimson text-white px-3 text-sm font-bold"
+                    >
+                      ลบ
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
