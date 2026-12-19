@@ -166,6 +166,8 @@ export default function HostPage() {
             </div>
             <div className="xl:col-span-4 xl:sticky xl:top-5">
               <HostAudioMixer
+                roomCode={roomCode}
+                backendUrl={backendUrl}
                 bgmVolume={state.room.bgmVolume}
                 sfxVolume={state.room.sfxVolume}
                 bgmEnabled={state.room.bgmEnabled}

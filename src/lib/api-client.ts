@@ -404,6 +404,7 @@ export async function checkBackendHealth(
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  formData?: FormData;
   scope?: AuthScope;
   token?: string | null;
   idempotent?: boolean;
@@ -420,6 +421,7 @@ export async function apiRequest<T>(
   const {
     method = 'GET',
     body,
+    formData,
     scope,
     token,
     idempotent = method !== 'GET',
@@ -433,7 +435,7 @@ export async function apiRequest<T>(
     Accept: 'application/json',
   };
 
-  if (body !== undefined) {
+  if (body !== undefined && formData === undefined) {
     headers['Content-Type'] = 'application/json';
   }
 
@@ -456,7 +458,7 @@ export async function apiRequest<T>(
     method,
     headers,
     credentials: 'include',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: formData !== undefined ? formData : body !== undefined ? JSON.stringify(body) : undefined,
   });
 
   const text = await res.text();
@@ -757,6 +759,25 @@ export function createRoomApiClient(
         idempotent: true,
         body: payload,
       }),
+
+    uploadAudioTrack: (payload: {
+      file: File;
+      title?: string;
+      trackType?: 'bgm' | 'sfx';
+      scene?: string;
+    }) => {
+      const fd = new FormData();
+      fd.append('file', payload.file);
+      if (payload.title) fd.append('title', payload.title);
+      if (payload.trackType) fd.append('track_type', payload.trackType);
+      if (payload.scene) fd.append('scene', payload.scene);
+      return req<Record<string, unknown>>(`/api/rooms/${code}/audio/tracks`, {
+        method: 'POST',
+        scope: 'host',
+        idempotent: false,
+        formData: fd,
+      });
+    },
 
     triggerAudioEvent: (payload: {
       track_title?: string;

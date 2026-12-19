@@ -5,7 +5,7 @@ edition = "2021"
 description = "Axum + SQLx realtime backend for คืนแห่งความทรงจำ (Christmas Memory Night 2026)"
 
 [dependencies]
-axum = { version = "0.7", features = ["ws", "macros"] }
+axum = { version = "0.7", features = ["ws", "macros", "multipart"] }
 tokio = { version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 futures-util = "0.3"

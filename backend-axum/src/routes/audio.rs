@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Multipart, Path, State},
     http::HeaderMap,
     response::Response,
     Json,
@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::Row;
+use std::path::Path as FsPath;
 use uuid::Uuid;
 
 use crate::{
@@ -311,4 +312,176 @@ pub async fn trigger_audio_event_handler(
     }
 
     Ok(resp)
+}
+
+/// `POST /api/rooms/:code/audio/tracks` (host only, multipart upload)
+pub async fn upload_audio_track_handler(
+    State(state): State<AppState>,
+    Path(code): Path<String>,
+    headers: HeaderMap,
+    mut multipart: Multipart,
+) -> AppResult<Response> {
+    let auth = authenticate_bearer(&state.pool, &headers, &code).await?;
+    auth.require_host()?;
+
+    let mut title: Option<String> = None;
+    let mut track_type: Option<String> = None;
+    let mut scene: Option<String> = None;
+    let mut file_name: Option<String> = None;
+    let mut file_bytes: Option<Vec<u8>> = None;
+
+    while let Some(field) = multipart.next_field().await.map_err(|e| {
+        AppError::bad_request(&format!("multipart error: {}", e))
+    })? {
+        let name = field.name().unwrap_or("").to_string();
+        match name.as_str() {
+            "title" => {
+                title = Some(field.text().await.map_err(|e| {
+                    AppError::bad_request(&format!("title read error: {}", e))
+                })?);
+            }
+            "track_type" => {
+                track_type = Some(field.text().await.map_err(|e| {
+                    AppError::bad_request(&format!("track_type read error: {}", e))
+                })?);
+            }
+            "scene" => {
+                scene = Some(field.text().await.map_err(|e| {
+                    AppError::bad_request(&format!("scene read error: {}", e))
+                })?);
+            }
+            "file" => {
+                file_name = field.file_name().map(|s| s.to_string());
+                file_bytes = Some(field.bytes().await.map_err(|e| {
+                    AppError::bad_request(&format!("file read error: {}", e))
+                })?.to_vec());
+            }
+            _ => {}
+        }
+    }
+
+    let file_bytes = file_bytes.ok_or_else(|| AppError::bad_request("file is required"))?;
+    if file_bytes.is_empty() {
+        return Err(AppError::bad_request("uploaded file is empty"));
+    }
+    if file_bytes.len() > 25 * 1024 * 1024 {
+        return Err(AppError::bad_request("file exceeds 25 MB limit"));
+    }
+
+    let track_type = track_type.unwrap_or_else(|| "bgm".to_string());
+    if track_type != "bgm" && track_type != "sfx" {
+        return Err(AppError::bad_request("track_type must be 'bgm' or 'sfx'"));
+    }
+
+    let title = title
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| file_name.clone().unwrap_or_else(|| "uploaded-track".to_string()));
+
+    // Determine extension from original filename (allow common audio types only).
+    let ext = file_name
+        .as_deref()
+        .and_then(|n| FsPath::new(n).extension())
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_else(|| "mp3".to_string());
+    let allowed = ["mp3", "wav", "ogg", "m4a", "aac", "flac"];
+    if !allowed.contains(&ext.as_str()) {
+        return Err(AppError::bad_request("unsupported audio file extension"));
+    }
+
+    let new_name = format!("custom-{}.{}", Uuid::new_v4(), ext);
+    let audio_dir = FsPath::new(&state.config.audio_dir);
+    tokio::fs::create_dir_all(audio_dir)
+        .await
+        .map_err(|e| AppError::internal(&format!("cannot create audio dir: {}", e)))?;
+    let dest = audio_dir.join(&new_name);
+    tokio::fs::write(&dest, &file_bytes)
+        .await
+        .map_err(|e| AppError::internal(&format!("cannot write file: {}", e)))?;
+
+    let file_url = format!("/audio/{}", new_name);
+
+    let mut tx = state.pool.begin().await?;
+
+    let row = sqlx::query(
+        r#"
+        INSERT INTO tbl_audio_tracks (track_id, room_id, title, track_type, file_url, duration_sec, is_custom)
+        VALUES (gen_random_uuid(), $1, $2, $3::track_type_enum, $4, NULL, TRUE)
+        RETURNING track_id
+        "#,
+    )
+    .bind(auth.room_id)
+    .bind(&title)
+    .bind(&track_type)
+    .bind(&file_url)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let track_id: Uuid = row.try_get("track_id")?;
+
+    // Optional scene mapping
+    if let Some(ref sc) = scene {
+        let sc = sc.trim();
+        if !sc.is_empty() {
+            // Remove previous mapping for this scene to keep one active track per scene.
+            sqlx::query(
+                r#"
+                DELETE FROM tbl_scene_bgm_map
+                 WHERE room_id = $1 AND scene_id = $2::scene_id_enum
+                "#,
+            )
+            .bind(auth.room_id)
+            .bind(sc)
+            .execute(&mut *tx)
+            .await?;
+
+            sqlx::query(
+                r#"
+                INSERT INTO tbl_scene_bgm_map (map_id, room_id, scene_id, track_id, play_order, is_loop)
+                VALUES (gen_random_uuid(), $1, $2::scene_id_enum, $3, 1, TRUE)
+                "#,
+            )
+            .bind(auth.room_id)
+            .bind(sc)
+            .bind(track_id)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+
+    let envelope = insert_room_event(
+        &mut tx,
+        auth.room_id,
+        &auth.room_code,
+        Some(auth.membership_id),
+        "audio_track_uploaded",
+        json!({
+            "track_id": track_id,
+            "title": title,
+            "track_type": track_type,
+            "file_url": file_url,
+            "scene": scene,
+        }),
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    let event_seq = envelope.event_seq;
+    state.hub.publish(envelope).await;
+
+    let resp_body = json!({
+        "track_id": track_id,
+        "title": title,
+        "track_type": track_type,
+        "file_url": file_url,
+        "scene": scene,
+        "event_seq": event_seq
+    });
+
+    Ok(Response::builder()
+        .status(201)
+        .header("content-type", "application/json")
+        .body(axum::body::Body::from(resp_body.to_string()))
+        .unwrap())
 }

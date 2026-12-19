@@ -16,6 +16,8 @@ import type { BgmSceneId, SfxKind } from '@/lib/types';
 import { audioEngine, type UploadedBgmTrack } from '@/lib/audio-engine';
 
 interface HostAudioMixerProps {
+  roomCode: string;
+  backendUrl: string;
   bgmVolume: number;
   sfxVolume: number;
   bgmEnabled: boolean;
@@ -36,6 +38,8 @@ const BGM_SLOTS: Array<{ id: BgmSceneId; label: string }> = [
 ];
 
 export function HostAudioMixer({
+  roomCode,
+  backendUrl,
   bgmVolume,
   sfxVolume,
   bgmEnabled,
@@ -68,11 +72,41 @@ export function HostAudioMixer({
   const tracks: UploadedBgmTrack[] = audioEngine.getTracks(selectedSlot);
   const activeTrackId = audioEngine.getActiveTrackId(selectedSlot);
 
-  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    audioEngine.uploadCustomTrack(selectedSlot, file);
-    onSetHostAudioMode(true);
+    try {
+      const token = window.sessionStorage.getItem(
+        `cmn26_token_${roomCode.toUpperCase()}_host`
+      );
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('title', file.name);
+      fd.append('track_type', 'bgm');
+      fd.append('scene', selectedSlot);
+      const res = await fetch(
+        `${backendUrl.replace(/\/+$/, '')}/api/rooms/${encodeURIComponent(
+          roomCode.toUpperCase()
+        )}/audio/tracks`,
+        {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          body: fd,
+        }
+      );
+      if (!res.ok) throw new Error(`upload failed: ${res.status}`);
+      const data = (await res.json()) as { track_id: string; title: string; file_url: string };
+      audioEngine.registerRemoteTrack(selectedSlot, {
+        id: data.track_id,
+        name: data.title || file.name,
+        url: `${backendUrl.replace(/\/+$/, '')}${data.file_url}`,
+      });
+      onSetHostAudioMode(true);
+    } catch (err) {
+      // Fallback to local-only upload if backend rejects.
+      audioEngine.uploadCustomTrack(selectedSlot, file);
+      onSetHostAudioMode(true);
+    }
     e.target.value = '';
   };
 

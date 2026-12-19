@@ -117,6 +117,10 @@ pub fn build_router(state: AppState) -> Router {
             "/api/rooms/:code/audio/events",
             post(audio::trigger_audio_event_handler),
         )
+        .route(
+            "/api/rooms/:code/audio/tracks",
+            post(audio::upload_audio_track_handler),
+        )
         // Static TV Stage & Baked Assets
         .nest_service("/tv-stage", ServeDir::new(tv_stage_dir))
         .nest_service("/assets-baked", ServeDir::new(assets_baked_dir))

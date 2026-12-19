@@ -150,6 +150,28 @@ class ChristmasAudioEngine {
     return track;
   }
 
+  public registerRemoteTrack(
+    scene: BgmSceneId,
+    track: { id: string; name: string; url: string }
+  ): UploadedBgmTrack {
+    const remote: UploadedBgmTrack = {
+      id: track.id,
+      scene,
+      name: track.name,
+      objectUrl: track.url,
+    };
+    this.tracksByScene[scene] = [
+      ...this.tracksByScene[scene].filter((t) => t.id !== track.id),
+      remote,
+    ];
+    this.activeTrackIdByScene[scene] = track.id;
+    if (this.isPlaying && this.activeScene === scene) {
+      void this.playBgmForScene(scene);
+    }
+    this.emit();
+    return remote;
+  }
+
   public selectTrack(scene: BgmSceneId, trackId: string | undefined) {
     this.activeTrackIdByScene[scene] = trackId;
     if (this.isPlaying && this.activeScene === scene) {
