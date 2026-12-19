@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "name": "คืนแห่งความทรงจำ 2026 — TV BGM Playlist",
+  "crossfadeMs": 3200,
+  "ducking": {
+    "level": 0.25,
+    "attackMs": 400,
+    "releaseMs": 1000,
+    "minLevel": 0.2,
+    "maxLevel": 0.3
+  },
+  "order": [
+    "bgm_01_winter_morning_glow",
+    "bgm_02_hearthside_bells_inst",
+    "bgm_03_ribboned_midnight_inst",
+    "bgm_04_frost_on_the_window_inst"
+  ],
+  "sceneMap": {
+    "lobby": "bgm_01_winter_morning_glow",
+    "costume_voting": "bgm_02_hearthside_bells_inst",
+    "costume_reveal": "bgm_03_ribboned_midnight_inst",
+    "game": "bgm_02_hearthside_bells_inst",
+    "photobooth": "bgm_02_hearthside_bells_inst",
+    "gift": "bgm_03_ribboned_midnight_inst",
+    "memory": "bgm_04_frost_on_the_window_inst",
+    "closing": "bgm_03_ribboned_midnight_inst"
+  },
+  "tracks": [
+    {
+      "id": "bgm_01_winter_morning_glow",
+      "title": "Winter Morning Glow",
+      "file": "/audio/bgm_01_winter_morning_glow.wav",
+      "fallbacks": [
+        "/audio/bgm_01_winter_morning_glow.mp3",
+        "/audio/bgm_01_winter_morning_glow.ogg"
+      ],
+      "mood": "warm winter morning, gentle festive welcome",
+      "sceneTags": ["lobby", "qr-checkin", "tv-open"],
+      "defaultVolume": 0.7,
+      "loopable": true
+    },
+    {
+      "id": "bgm_02_hearthside_bells_inst",
+      "title": "Hearthside Bells (Instrumental)",
+      "file": "/audio/bgm_02_hearthside_bells_inst.wav",
+      "fallbacks": [
+        "/audio/bgm_02_hearthside_bells_inst.mp3",
+        "/audio/bgm_02_hearthside_bells_inst.ogg"
+      ],
+      "mood": "cozy fireside bells, light and playful interlude",
+      "sceneTags": ["photobooth", "memory-wall", "game-interlude"],
+      "defaultVolume": 0.7,
+      "loopable": true
+    },
+    {
+      "id": "bgm_03_ribboned_midnight_inst",
+      "title": "Ribboned Midnight (Instrumental)",
+      "file": "/audio/bgm_03_ribboned_midnight_inst.wav",
+      "fallbacks": [
+        "/audio/bgm_03_ribboned_midnight_inst.mp3",
+        "/audio/bgm_03_ribboned_midnight_inst.ogg"
+      ],
+      "mood": "elegant midnight celebration, reveal and gift suspense",
+      "sceneTags": ["announcement", "gift-exchange", "closing"],
+      "defaultVolume": 0.7,
+      "loopable": true
+    },
+    {
+      "id": "bgm_04_frost_on_the_window_inst",
+      "title": "Frost on the Window (Instrumental)",
+      "file": "/audio/bgm_04_frost_on_the_window_inst.wav",
+      "fallbacks": [
+        "/audio/bgm_04_frost_on_the_window_inst.mp3",
+        "/audio/bgm_04_frost_on_the_window_inst.ogg"
+      ],
+      "mood": "soft melancholy winter reflection, emotional memory wall",
+      "sceneTags": ["memory-wall", "melancholy", "closing"],
+      "defaultVolume": 0.7,
+      "loopable": true
+    }
+  ]
+}

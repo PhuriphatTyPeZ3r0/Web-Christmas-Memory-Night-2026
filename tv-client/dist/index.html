@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, height=1080" />
+  <meta name="color-scheme" content="dark" />
+  <title>คืนแห่งความทรงจำ 2026 — TV Stage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Kanit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tv-stage.css" />
+</head>
+<body>
+  <div id="tv-stage-root" class="stage-root" data-scene="lobby" data-offline="false">
+    <!-- Layer 1: Stationary Pre-Baked 1080p Frozen Aurora Stage Backdrop -->
+    <img
+      id="aurora-backdrop"
+      class="aurora-backdrop"
+      src="/assets-baked/aurora-stage-full_1080.webp"
+      alt=""
+      decoding="async"
+      fetchpriority="high"
+      aria-hidden="true"
+    />
+
+    <!-- Room Lighting Balance Vignette (Absorbs Right-Side Warm Room Lamp Glare) -->
+    <div class="room-lighting-vignette" aria-hidden="true"></div>
+
+    <!-- Layer 2: Ambient Snow & Fairy Bokeh Particle Layer (30 Pre-Baked Sprites) -->
+    <div id="snow-layer" class="snow-layer" aria-hidden="true"></div>
+
+    <!-- Last-10s Crimson Frost Warning Edge Pulse (Active only during Game <= 10s) -->
+    <div id="crimson-frost-pulse" class="crimson-frost-pulse" aria-hidden="true"></div>
+
+    <!-- Layer 3: Top Broadcast HUD Bar -->
+    <header class="stage-hud" role="banner">
+      <div class="hud-left">
+        <div class="hud-brand-dot" aria-hidden="true"></div>
+        <div class="hud-brand-text">
+          <span id="hud-event-title" class="hud-title">คืนแห่งความทรงจำ</span>
+          <span class="hud-sep" aria-hidden="true">•</span>
+          <span class="hud-room-chip">ห้อง <strong id="hud-room-code">XMAS26</strong></span>
+        </div>
+      </div>
+
+      <nav class="hud-scenes" aria-label="ฉากปัจจุบัน">
+        <span class="hud-scene-pill" data-pill="lobby">1. ต้อนรับ</span>
+        <span class="hud-scene-pill" data-pill="costume">2. ชุดแฟนซี</span>
+        <span class="hud-scene-pill" data-pill="game">3. เกมปาร์ตี้</span>
+        <span class="hud-scene-pill" data-pill="photobooth">4. โฟโต้บูธ</span>
+        <span class="hud-scene-pill" data-pill="gift">5. จับของขวัญ</span>
+        <span class="hud-scene-pill" data-pill="memory">6. ความทรงจำ</span>
+      </nav>
+
+      <div class="hud-right">
+        <div id="hud-audio-pill" class="hud-pill hud-pill-audio" title="สถานะเสียงทีวี">
+          <span class="hud-pill-icon" aria-hidden="true">♫</span>
+          <span id="hud-audio-label">เสียง: TV</span>
+        </div>
+        <div id="hud-sync-pill" class="hud-pill hud-pill-sync" data-status="connecting">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="hud-sync-label">กำลังเชื่อมต่อ...</span>
+        </div>
+        <div id="hud-clock" class="hud-clock">--:--</div>
+      </div>
+    </header>
+
+    <!-- Non-Intrusive Wi-Fi Drop Frost Reconnect Pill -->
+    <div id="offline-frost-banner" class="offline-frost-banner" hidden aria-live="polite">
+      <span class="offline-snow-icon" aria-hidden="true">❄</span>
+      <span id="offline-frost-text">กำลังเชื่อมต่อใหม่ • โหมดออฟไลน์ฉากหิมะ</span>
+      <span id="offline-retry-meta" class="offline-retry-meta"></span>
+    </div>
+
+    <!-- Layer 4: 6-Scene Horizontal Pan Track (600vw GPU translate3d) -->
+    <main id="scene-track" class="scene-track" role="main">
+      <!-- ==================== SCENE 1: LOBBY ==================== -->
+      <section class="stage-scene" id="scene-lobby" data-scene-id="lobby" aria-label="ฉากต้อนรับและคิวอาร์โค้ด">
+        <div class="scene-inner lobby-grid">
+          <div class="ice-slab lobby-qr-slab">
+            <div class="ice-frost-corner" aria-hidden="true"></div>
+            <div class="slab-badge badge-emerald">❄ สแกนเพื่อเข้าสู่งาน</div>
+            <h1 class="display-lg lobby-heading">คืนแห่งความทรงจำ</h1>
+            <p class="lobby-subtitle">Christmas Memory Night 2026 • อ้ายมาสี่คน</p>
+
+            <div class="qr-card-frame">
+              <div id="lobby-qr-box" class="qr-svg-box" aria-label="QR Code เข้าร่วมห้อง"></div>
+            </div>
+
+            <div class="lobby-room-code-box">
+              <span class="lobby-code-label">รหัสห้องเข้าร่วม</span>
+              <strong id="lobby-room-code" class="lobby-code-value">XMAS26</strong>
+            </div>
+            <p id="lobby-join-url" class="lobby-url-text"></p>
+          </div>
+
+          <div class="ice-slab lobby-roster-slab">
+            <div class="slab-header-row">
+              <div>
+                <div class="slab-badge badge-gold">✦ ผู้ร่วมงานที่เช็กอินแล้ว</div>
+                <h2 class="headline-lg">สมาชิกในคืนนี้</h2>
+              </div>
+              <div class="roster-counter">
+                <span id="lobby-participant-count" class="roster-count-num">0</span>
+                <span class="roster-count-unit">คน</span>
+              </div>
+            </div>
+
+            <div id="lobby-roster-grid" class="roster-grid"></div>
+
+            <div class="lobby-footer-note">
+              <span>ใช้มือถือสแกน QR เพื่อร่วมโหวตชุดแฟนซี ถ่ายโฟโต้บูธ จับของขวัญ และส่งข้อความความทรงจำ</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCENE 2: COSTUME ==================== -->
+      <section class="stage-scene" id="scene-costume" data-scene-id="costume" aria-label="ฉากประกวดชุดแฟนซี">
+        <div class="scene-inner costume-layout">
+          <div class="scene-top-bar">
+            <div>
+              <div id="costume-state-badge" class="slab-badge badge-ice">❄ กำลังลงคะแนน • ปิดผนึกคะแนน</div>
+              <h2 id="costume-heading" class="display-md">ประกวดชุดแฟนซีคริสต์มาส</h2>
+            </div>
+            <div class="costume-summary-pill ice-slab-mini">
+              <span>ผู้เข้าประกวด <strong id="costume-entry-count">0</strong> ชุด</span>
+              <span class="mini-sep">•</span>
+              <span id="costume-total-votes-label">คะแนนรวมถูกซ่อนไว้ใต้น้ำแข็ง</span>
+            </div>
+          </div>
+
+          <!-- Locked Checklist View (costume_revealed === false) -->
+          <div id="costume-locked-view" class="costume-view">
+            <div class="ice-slab costume-locked-slab">
+              <div class="ice-frost-corner frost-heavy" aria-hidden="true"></div>
+              <div class="locked-notice-bar">
+                <span class="locked-icon" aria-hidden="true">🔒</span>
+                <span>ผลดาวและอันดับถูกแช่แข็งไว้จนกว่าโฮสต์จะกดเฉลยบนเวที (แสดงเฉพาะความคืบหน้าการโหวต)</span>
+              </div>
+              <div id="costume-checklist-grid" class="costume-checklist-grid"></div>
+            </div>
+          </div>
+
+          <!-- Revealed Podium & Bar Chart View (costume_revealed === true) -->
+          <div id="costume-revealed-view" class="costume-view" hidden>
+            <div class="costume-reveal-grid">
+              <div id="costume-winner-slab" class="ice-slab costume-winner-slab"></div>
+              <div class="ice-slab costume-bars-slab">
+                <div class="slab-badge badge-gold">★ อันดับคะแนนเฉลี่ย (1–5 ดาว)</div>
+                <div id="costume-bar-list" class="costume-bar-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCENE 3: PARTY GAMES & WHEEL ==================== -->
+      <section class="stage-scene" id="scene-game" data-scene-id="game" aria-label="ฉากเกมปาร์ตี้และวงล้อบทลงโทษ">
+        <div class="scene-inner game-layout">
+          <!-- Mode A: Word / Timer / Blind-Hit Arena -->
+          <div id="game-arena-view" class="game-mode-view">
+            <div class="game-top-bar">
+              <div class="game-mode-pills">
+                <span id="game-mode-badge" class="slab-badge badge-emerald">🎮 ใบ้คำหน้าผาก (Headbanz)</span>
+                <span id="game-round-meta" class="game-meta-text">เวลาต่อรอบ 60 วินาที</span>
+              </div>
+              <div id="game-timer-slab" class="ice-slab-mini game-timer-pill" data-urgency="normal">
+                <span class="timer-label">เวลาที่เหลือ</span>
+                <strong id="game-timer-value" class="timer-digits">01:00</strong>
+              </div>
+            </div>
+
+            <!-- Word Stage (headbanz / lipread) -->
+            <div id="game-word-stage" class="ice-slab game-word-slab">
+              <div id="game-word-frost" class="ice-frost-corner" aria-hidden="true"></div>
+              <div id="game-word-category" class="word-category-label">คำใบ้บนเวที</div>
+              <div id="game-active-word" class="giant-word-text">อ้ายมาสี่คน</div>
+              <div id="game-word-helper" class="word-helper-text">มองจอทีวีแล้วช่วยกันใบ้ก่อนหมดเวลา!</div>
+            </div>
+
+            <!-- Blind-Hit 1v1 Arena (blindhit) -->
+            <div id="game-blindhit-stage" class="ice-slab game-blindhit-slab" hidden>
+              <div class="ice-frost-corner" aria-hidden="true"></div>
+              <div class="slab-badge badge-crimson">⚔ ศึกปิดตาตี 1v1 • Blind-Hit Arena</div>
+              <div class="blindhit-versus-row">
+                <div class="fighter-card">
+                  <div class="fighter-tag">ฝ่ายที่ 1</div>
+                  <div id="blindhit-p1-name" class="fighter-name">ผู้ท้าชิง A</div>
+                </div>
+                <div class="vs-wax-seal">VS</div>
+                <div class="fighter-card">
+                  <div class="fighter-tag">ฝ่ายที่ 2</div>
+                  <div id="blindhit-p2-name" class="fighter-name">ผู้ท้าชิง B</div>
+                </div>
+              </div>
+              <p class="blindhit-rule-text">ฟังเสียงเชียร์จากเพื่อนๆ รอบห้อง • ห้ามแอบดูเด็ดขาด • ใครแพ้เตรียมหมุนวงล้อบทลงโทษ!</p>
+            </div>
+          </div>
+
+          <!-- Mode B: Penalty Wheel -->
+          <div id="game-wheel-view" class="game-mode-view" hidden>
+            <div class="wheel-grid">
+              <div class="wheel-stage-col">
+                <div class="wheel-pointer" aria-hidden="true"></div>
+                <div class="wheel-rim-frame">
+                  <div id="penalty-wheel-rotor" class="wheel-rotor">
+                    <svg id="penalty-wheel-svg" class="wheel-svg" viewBox="0 0 500 500" role="img" aria-label="วงล้อบทลงโทษคริสต์มาส"></svg>
+                  </div>
+                  <div class="wheel-hub-cap">
+                    <span>❄</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ice-slab wheel-info-slab">
+                <div class="ice-frost-corner" aria-hidden="true"></div>
+                <div class="slab-badge badge-crimson">🎡 วงล้อบทลงโทษคริสต์มาส</div>
+                <h2 class="display-md wheel-title">ชะตากรรมผู้แพ้คืนนี้</h2>
+
+                <div id="wheel-loser-row" class="wheel-loser-row" hidden>
+                  <span class="wheel-loser-label">ผู้รับบทลงโทษ</span>
+                  <strong id="wheel-loser-name" class="wheel-loser-name">—</strong>
+                </div>
+
+                <div id="wheel-result-card" class="wheel-result-card" data-state="idle">
+                  <span id="wheel-result-status" class="wheel-result-status">รอโฮสต์กดหมุนวงล้อ...</span>
+                  <strong id="wheel-result-title" class="wheel-result-title">พร้อมลุ้นบทลงโทษสุดฮา</strong>
+                </div>
+
+                <div id="wheel-penalty-legend" class="wheel-penalty-legend"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCENE 4: PHOTOBOOTH WALL ==================== -->
+      <section class="stage-scene" id="scene-photobooth" data-scene-id="photobooth" aria-label="ฉากกำแพงภาพถ่ายโฟโต้บูธ">
+        <div class="scene-inner photobooth-layout">
+          <div class="scene-top-bar">
+            <div>
+              <div class="slab-badge badge-emerald">📸 แสดงเฉพาะภาพที่เจ้าของกดยินยอมขึ้นจอทีวี</div>
+              <h2 class="display-md">กำแพงภาพถ่ายโฟโต้บูธ</h2>
+            </div>
+            <div class="ice-slab-mini photobooth-counter-pill">
+              <span>ภาพที่แสดงบนจอ <strong id="photo-consented-count">0</strong> ภาพ</span>
+            </div>
+          </div>
+
+          <div id="photo-empty-state" class="ice-slab photo-empty-slab">
+            <div class="ice-frost-corner" aria-hidden="true"></div>
+            <div class="empty-icon" aria-hidden="true">📷</div>
+            <h3 class="headline-lg">รอภาพถ่ายชุดแรกจากมือถือของทุกคน</h3>
+            <p class="empty-desc">ถ่ายภาพในโหมด Single หรือ 4-Cut บนมือถือ แล้วกดปุ่ม <strong>"ส่งขึ้นจอทีวี"</strong> เพื่อขึ้นแสดงบนกำแพงความทรงจำ</p>
+          </div>
+
+          <div id="photo-wall-content" class="photo-wall-grid" hidden>
+            <div class="ice-slab photo-spotlight-slab">
+              <div class="spotlight-frame-wrap" id="photo-spotlight-wrap" data-mode="single">
+                <img id="photo-spotlight-img" class="spotlight-photo-img" src="" alt="ภาพโฟโต้บูธ" decoding="async" />
+                <img id="photo-spotlight-frame" class="spotlight-frame-overlay" src="/assets-baked/photobooth-frame-single.png" alt="" aria-hidden="true" />
+              </div>
+              <div class="spotlight-meta-row">
+                <span class="consent-chip">✓ แสดงบนจอทีวี</span>
+                <span id="photo-spotlight-uploader" class="spotlight-uploader">โดย —</span>
+                <span id="photo-spotlight-mode" class="spotlight-mode-tag">Single Polaroid</span>
+              </div>
+            </div>
+
+            <div class="ice-slab photo-gallery-slab">
+              <div class="slab-badge badge-ice">✦ ภาพล่าสุดที่ขึ้นจอ</div>
+              <div id="photo-gallery-grid" class="photo-gallery-grid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCENE 5: GIFT EXCHANGE ==================== -->
+      <section class="stage-scene" id="scene-gift" data-scene-id="gift" aria-label="ฉากจับฉลากของขวัญ">
+        <div class="scene-inner gift-layout">
+          <div class="scene-top-bar">
+            <div>
+              <div class="slab-badge badge-crimson">🎁 จับฉลากของขวัญแบบไม่มีใครได้ของตัวเอง</div>
+              <h2 class="display-md">ของขวัญปริศนาใต้น้ำแข็ง</h2>
+            </div>
+            <div class="ice-slab-mini gift-budget-pill">
+              <span id="gift-budget-label">งบ 300 บาท • ปิดผนึกไร้คำใบ้</span>
+              <span class="mini-sep">•</span>
+              <span>เปิดแล้ว <strong id="gift-opened-count">0</strong>/<span id="gift-total-count">0</span></span>
+            </div>
+          </div>
+
+          <div class="ice-slab gift-carousel-slab">
+            <div class="ice-frost-corner" aria-hidden="true"></div>
+            <div class="gift-carousel-viewport">
+              <div id="gift-carousel-track" class="gift-carousel-track"></div>
+            </div>
+            <div id="gift-carousel-caption" class="gift-carousel-caption">
+              รอโฮสต์เริ่มสุ่มและเปิดกล่องของขวัญทีละกล่อง...
+            </div>
+          </div>
+
+          <!-- Crystal Pop-up Reveal Overlay (when a gift draw is opened) -->
+          <div id="gift-reveal-overlay" class="gift-reveal-overlay" hidden aria-live="assertive">
+            <div class="ice-slab gift-reveal-card">
+              <div class="ice-frost-corner frost-heavy" aria-hidden="true"></div>
+              <div class="gift-wax-seal">กล่องหมายเลข #<span id="gift-reveal-box-num">1</span></div>
+              <div class="gift-reveal-sfx-pill">♪ FAHH! เปิดผนึกของขวัญสำเร็จ</div>
+
+              <div class="gift-pairing-row">
+                <div class="gift-person-col">
+                  <span class="gift-role-label">ผู้มอบของขวัญ</span>
+                  <strong id="gift-reveal-giver" class="gift-person-name">—</strong>
+                </div>
+                <div class="gift-arrow-emblem" aria-hidden="true">➔</div>
+                <div class="gift-person-col">
+                  <span class="gift-role-label">ผู้โชคดีที่ได้รับ</span>
+                  <strong id="gift-reveal-receiver" class="gift-person-name gift-receiver-highlight">—</strong>
+                </div>
+              </div>
+
+              <div class="gift-reveal-footer">
+                <span>ลำดับการเปิดที่ <strong id="gift-reveal-order">1</strong> • ขอให้มีความสุขกับของขวัญคริสต์มาส!</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCENE 6: MEMORY WALL ==================== -->
+      <section class="stage-scene" id="scene-memory" data-scene-id="memory" aria-label="ฉากกำแพงความทรงจำ">
+        <div class="scene-inner memory-layout">
+          <div class="scene-top-bar">
+            <div>
+              <div class="slab-badge badge-gold">✦ กำลังฉาย • กำแพงความทรงจำคืนคริสต์มาส</div>
+              <h2 class="display-md">ข้อความจากใจเพื่อนทุกคน</h2>
+            </div>
+            <div class="ice-slab-mini memory-progress-pill">
+              <span>ฉายแล้ว <strong id="memory-shown-count">0</strong> / <span id="memory-total-count">0</span> ข้อความ</span>
+            </div>
+          </div>
+
+          <!-- Empty / Waiting State -->
+          <div id="memory-empty-state" class="ice-slab memory-empty-slab">
+            <div class="ice-frost-corner" aria-hidden="true"></div>
+            <div class="empty-icon" aria-hidden="true">❄</div>
+            <h3 class="headline-lg">ค่ำคืนนี้กำลังรวบรวมความทรงจำของพวกเรา</h3>
+            <p class="empty-desc">เขียนข้อความถึงเพื่อนๆ บนมือถือ แล้วรอโฮสต์เปิดฉายทีละใบพร้อมชื่อผู้ส่งบนจอทีวี</p>
+          </div>
+
+          <!-- Spotlight Memory Card -->
+          <article id="memory-spotlight-card" class="ice-slab memory-spotlight-slab" hidden>
+            <div class="ice-frost-corner" aria-hidden="true"></div>
+            <div id="memory-spotlight-body" class="memory-spotlight-body" data-has-photo="false">
+              <div class="memory-quote-col">
+                <div class="memory-quote-mark" aria-hidden="true">“</div>
+                <blockquote id="memory-quote-text" class="memory-quote-text"></blockquote>
+                <div class="memory-attribution-bar">
+                  <div id="memory-author-avatar" class="memory-author-avatar" aria-hidden="true">อ</div>
+                  <div class="memory-author-meta">
+                    <span class="memory-author-role">ผู้ส่งความทรงจำ</span>
+                    <strong id="memory-author-name" class="memory-author-name">—</strong>
+                  </div>
+                  <span class="memory-live-badge">✦ กำลังฉาย</span>
+                </div>
+              </div>
+
+              <div id="memory-attachment-col" class="memory-attachment-col" hidden>
+                <div class="memory-photo-frame">
+                  <img id="memory-attachment-img" class="memory-attachment-img" src="" alt="ภาพประกอบความทรงจำ" decoding="async" />
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <div id="memory-strip" class="memory-strip"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Clean corner BGM track indicator (bottom-right, driven by audioController) -->
+    <div id="hud-track-pill" class="hud-track-pill" hidden aria-live="polite">
+      <span class="hud-track-note" aria-hidden="true">♪</span>
+      <span class="hud-track-meta">
+        <span class="hud-track-kicker">BGM</span>
+        <span id="hud-track-label" class="hud-track-title">—</span>
+      </span>
+    </div>
+
+    <!-- One-Click / Remote-OK Audio Unlock Banner (Shown only when audio_owner === 'tv' and AudioContext suspended) -->
+    <button id="audio-unlock-banner" class="audio-unlock-banner" type="button" hidden>
+      <span class="audio-unlock-icon" aria-hidden="true">🔊</span>
+      <span>กดปุ่ม <strong>OK</strong> บนรีโมตทีวี หรือแตะที่นี่เพื่อเปิดเสียงเพลงและเอฟเฟกต์</span>
+    </button>
+  </div>
+
+  <script src="./audio-controller.js"></script>
+  <script src="./tv-stage.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "web-christmas-memory-night-2026",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/run-local.mjs dev",
+    "build": "node scripts/run-local.mjs build",
+    "start": "node scripts/run-local.mjs start",
+    "typecheck": "node scripts/run-local.mjs typecheck",
+    "test": "node scripts/run-local.mjs test",
+    "test:watch": "node scripts/run-local.mjs test:watch"
+  },
+  "dependencies": {
+    "canvas-confetti": "^1.9.3",
+    "framer-motion": "^12.4.7",
+    "lucide-react": "^0.475.0",
+    "next": "^15.3.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "^22.13.4",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}

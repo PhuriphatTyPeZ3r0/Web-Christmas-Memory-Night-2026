@@ -1,0 +1,55 @@
+# Production stack for "คืนแห่งความทรงจำ" (single origin behind Caddy with automatic HTTPS)
+# Usage on the server, from /opt/xmas:
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    image: xmas-backend:prod
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      PORT: "8080"
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://${SITE_DOMAIN}}
+      TV_STAGE_DIR: /app/static/tv-client/dist
+      ASSETS_BAKED_DIR: /app/static/assets-baked
+      AUDIO_DIR: /app/static/audio
+    expose:
+      - "8080"
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://${SITE_DOMAIN}
+    image: xmas-web:prod
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

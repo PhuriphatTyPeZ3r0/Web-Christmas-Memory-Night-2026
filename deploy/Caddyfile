@@ -1,0 +1,20 @@
+# Single public origin: API, WebSocket, TV stage and baked assets go to the Rust backend,
+# everything else goes to the Next.js app. Caddy gets the TLS certificate automatically.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	@backend path /api/* /ws/* /health /tv-stage/* /assets-baked/* /audio/* /uploads/*
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

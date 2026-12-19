@@ -1,0 +1,42 @@
+-- =============================================================================
+-- Reference Transactions: gift_derangement_tx.sql
+-- Purpose: Atomic Derangement batch generation & concurrent-safe box opening
+-- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 1. Generate a new active Derangement batch for a room (guaranteed giver <> receiver)
+--    Usage (parameterized): pass $1 = room_id (UUID)
+-- -----------------------------------------------------------------------------
+-- BEGIN;
+-- SELECT fn_create_derangement_batch($1::uuid) AS batch_id;
+-- COMMIT;
+
+-- -----------------------------------------------------------------------------
+-- 2. Inspect active batch pairings & verify zero self-draws
+--    Usage: pass $1 = room_id (UUID)
+-- -----------------------------------------------------------------------------
+-- SELECT
+--     d.draw_id,
+--     d.open_order,
+--     b.box_number,
+--     g.display_name AS giver_name,
+--     r.display_name AS receiver_name,
+--     d.reveal_state,
+--     d.lock_token,
+--     d.opened_at
+-- FROM tbl_gift_draw_batches batch
+-- JOIN tbl_gift_draws d   ON d.batch_id = batch.batch_id
+-- JOIN tbl_gift_boxes b   ON b.box_id = d.box_id
+-- JOIN tbl_participants g ON g.participant_id = b.giver_id
+-- JOIN tbl_participants r ON r.participant_id = d.receiver_id
+-- WHERE batch.room_id = $1::uuid
+--   AND batch.is_active = TRUE
+-- ORDER BY d.open_order ASC;
+
+-- -----------------------------------------------------------------------------
+-- 3. Atomically lock & open a gift draw (returns 1 row on first claim, 0 if taken)
+--    Usage: pass $1 = draw_id (UUID), $2 = lock_token (UUID)
+-- -----------------------------------------------------------------------------
+-- BEGIN;
+-- SELECT * FROM fn_open_gift_draw($1::uuid, $2::uuid);
+-- COMMIT;

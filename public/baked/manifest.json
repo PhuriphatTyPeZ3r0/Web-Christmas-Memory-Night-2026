@@ -1,0 +1,146 @@
+{
+  "schema_version": "1.0",
+  "theme": "คืนแห่งความทรงจำ (3D Realistic Frozen Aurora)",
+  "target_hardware": "TCL 40S5K_N (1920x1080, 1 GB RAM, ARM Mali-G31)",
+  "generated_at": "2026-12-18T21:17:21.273927+00:00",
+  "palette": {
+    "sky_top": "#051326",
+    "sky_mid": "#0C233F",
+    "ice_slab": "#08182E",
+    "aurora_emerald": "#2ED8A3",
+    "snow_horizon": "#B8E3F2",
+    "ice_rim": "#E6F7FF",
+    "fairy_gold": "#F6C453",
+    "velvet_crimson": "#B71C2B",
+    "ink": "#F7FBFF",
+    "ink_muted": "#A8C4DC"
+  },
+  "tbl_media_variants": [
+    {
+      "asset_key": "aurora_stage",
+      "variant_type": "full_1080",
+      "object_url": "/baked/aurora-stage-full_1080.webp",
+      "mime_type": "image/webp",
+      "width": 1920,
+      "height": 1080,
+      "byte_size": 38694,
+      "sha256": "c5ddc567706119ba6f6a41ae500317988871e85ee5cf111e07db061326575961"
+    },
+    {
+      "asset_key": "aurora_stage",
+      "variant_type": "card_720",
+      "object_url": "/baked/aurora-stage-card_720.webp",
+      "mime_type": "image/webp",
+      "width": 1280,
+      "height": 720,
+      "byte_size": 20476,
+      "sha256": "0069ca74c163e3023797d7c18fd09d56bcdbf70eecd51194fc47b37d4d2df458"
+    },
+    {
+      "asset_key": "aurora_stage",
+      "variant_type": "thumb_320",
+      "object_url": "/baked/aurora-stage-thumb_320.webp",
+      "mime_type": "image/webp",
+      "width": 320,
+      "height": 180,
+      "byte_size": 3320,
+      "sha256": "65d2c1321f9933baa4d8e01c72439953aa325f48730e3c4a3c67651e87ca8162"
+    },
+    {
+      "asset_key": "ice_slab_panel",
+      "variant_type": "overlay_panel",
+      "object_url": "/baked/ice-slab-blurred-panel.png",
+      "mime_type": "image/png",
+      "width": 960,
+      "height": 540,
+      "byte_size": 95384,
+      "sha256": "99016117458d1c1047e2faf455bd36a1c8301a8cf0d2cf5262ffe37c9b30a773"
+    },
+    {
+      "asset_key": "ice_frost_corner",
+      "variant_type": "overlay_frost",
+      "object_url": "/baked/ice-frost-corner-overlay.png",
+      "mime_type": "image/png",
+      "width": 960,
+      "height": 540,
+      "byte_size": 149303,
+      "sha256": "8056c3d60fd8d2c2d9a50a0e68ec255f647c24395e3777445ae8fdc2b0e5aee2"
+    },
+    {
+      "asset_key": "snow_bokeh_sprites",
+      "variant_type": "sprite_sheet",
+      "object_url": "/baked/snow-bokeh-sprite-sheet.png",
+      "mime_type": "image/png",
+      "width": 256,
+      "height": 64,
+      "byte_size": 15396,
+      "sha256": "929e595065197966488f14feb22796c9947988b0255a68fffe141c45b1c8e1bf",
+      "frame_size": {
+        "width": 64,
+        "height": 64
+      },
+      "sprites": [
+        "snow_crystal",
+        "snow_puff",
+        "gold_fairy_bokeh",
+        "aurora_emerald_bokeh"
+      ]
+    },
+    {
+      "asset_key": "photobooth_frame_single",
+      "variant_type": "photobooth_frame_single",
+      "object_url": "/baked/photobooth-frame-single.png",
+      "mime_type": "image/png",
+      "width": 920,
+      "height": 740,
+      "byte_size": 136980,
+      "sha256": "97fac2ea84af97409110a7e47ca5660b408b733146826d4b90e0f3dd905c73d4",
+      "stamp_text": "คืนแห่งความทรงจำ • 2026 • อ้ายมาสี่คน",
+      "photo_windows": [
+        {
+          "x": 44,
+          "y": 42,
+          "width": 832,
+          "height": 556
+        }
+      ]
+    },
+    {
+      "asset_key": "photobooth_frame_4cut",
+      "variant_type": "photobooth_frame_4cut",
+      "object_url": "/baked/photobooth-frame-4cut.png",
+      "mime_type": "image/png",
+      "width": 480,
+      "height": 1080,
+      "byte_size": 118676,
+      "sha256": "faeb48e8a4317c3a2206d158878fecd2d9a58910e50ddb5baa987136ab818304",
+      "stamp_text": "คืนแห่งความทรงจำ • 2026 • อ้ายมาสี่คน",
+      "photo_windows": [
+        {
+          "x": 34,
+          "y": 34,
+          "width": 412,
+          "height": 204
+        },
+        {
+          "x": 34,
+          "y": 256,
+          "width": 412,
+          "height": 204
+        },
+        {
+          "x": 34,
+          "y": 478,
+          "width": 412,
+          "height": 204
+        },
+        {
+          "x": 34,
+          "y": 700,
+          "width": 412,
+          "height": 204
+        }
+      ]
+    }
+  ]
+}
