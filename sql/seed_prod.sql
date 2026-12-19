@@ -103,7 +103,17 @@ VALUES
         NULL
     );
 
--- No sample words, penalties, participants, gifts, photos, votes, costumes, or memories are seeded.
+-- Wheel penalties (required for the penalty wheel to work)
+INSERT INTO tbl_penalties (penalty_id, room_id, title, slice_color, is_active)
+VALUES
+    ('44444444-4444-4444-8444-000000000001', '11111111-1111-4111-8111-000000000001', 'เต้น Jingle Bells 15 วิ', '#C62828', TRUE),
+    ('44444444-4444-4444-8444-000000000002', '11111111-1111-4111-8111-000000000001', 'ร้องเพลงท่อนฮุคเสียงเป็ด', '#1B5E20', TRUE),
+    ('44444444-4444-4444-8444-000000000003', '11111111-1111-4111-8111-000000000001', 'ทำหน้าตลกให้เพื่อนถ่ายรูป', '#E69F00', TRUE),
+    ('44444444-4444-4444-8444-000000000004', '11111111-1111-4111-8111-000000000001', 'ดื่มน้ำมะนาวเพียว 1 ช็อต', '#AD1457', TRUE),
+    ('44444444-4444-4444-8444-000000000005', '11111111-1111-4111-8111-000000000001', 'พูดชมเพื่อนข้างขวา 3 ข้อ', '#2E7D32', TRUE),
+    ('44444444-4444-4444-8444-000000000006', '11111111-1111-4111-8111-000000000001', 'เลียนแบบท่าซานต้าแจกของ', '#B71C1C', TRUE);
+
+-- No sample words, participants, gifts, photos, votes, costumes, or memories are seeded.
 
 -- 9. Audio Tracks (BGM per scene + SFX including 'fahh') & Scene BGM Map
 -- -----------------------------------------------------------------------------
