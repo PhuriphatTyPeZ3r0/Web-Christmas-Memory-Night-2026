@@ -1604,6 +1604,24 @@
         break;
       }
 
+      case 'participant_updated': {
+        const p = appState.participants.find((x) => x.participant_id === payload.participant_id);
+        if (p) {
+          if (payload.display_name) p.display_name = payload.display_name;
+          renderLobby();
+        }
+        break;
+      }
+
+      case 'participant_removed': {
+        const idx = appState.participants.findIndex((x) => x.participant_id === payload.participant_id);
+        if (idx >= 0) {
+          appState.participants.splice(idx, 1);
+          renderLobby();
+        }
+        break;
+      }
+
       case 'scene_changed': {
         if (payload.current_scene) {
           appState.state.state_version = payload.state_version || appState.state.state_version;

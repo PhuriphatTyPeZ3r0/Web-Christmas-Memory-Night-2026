@@ -847,7 +847,7 @@ export function connectRoomRealtime(
         'game_config_updated',
         'game_word_added',
         'game_word_drawn',
-        'wheel_spun',
+        'wheel_spin',
         'photo_created',
         'photo_consent_updated',
         'gift_batch_created',

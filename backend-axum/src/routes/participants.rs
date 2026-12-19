@@ -50,13 +50,17 @@ pub async fn update_participant_handler(
             .await?;
     }
 
+    let updated_name = body.display_name.as_deref().map(str::trim).filter(|s| !s.is_empty());
     let envelope = insert_room_event(
         &mut tx,
         room.room_id,
         &room.room_code,
         Some(membership_id),
         "participant_updated",
-        serde_json::json!({ "participant_id": participant_id }),
+        serde_json::json!({
+            "participant_id": participant_id,
+            "display_name": updated_name
+        }),
     )
     .await?;
     tx.commit().await?;

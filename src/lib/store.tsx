@@ -797,11 +797,17 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
       if (!preferredScope) {
         try {
           const me = await getMe(backendUrl);
-          if (me.role === 'host') preferredScope = 'host';
-          else if (me.participant_id) preferredScope = 'play';
+          if (me.role === 'host') {
+            preferredScope = 'host';
+            setHostAuthenticated(true);
+          } else if (me.participant_id) {
+            preferredScope = 'play';
+          }
         } catch {
           // Keep undefined when no session cookie is available.
         }
+      } else if (preferredScope === 'host') {
+        setHostAuthenticated(true);
       }
       const snapshot = await api.getSnapshot(preferredScope as 'host' | 'play' | 'tv' | undefined, preferredScope === 'play');
       const { state: mapped, meta } = mapSnapshotToPartyState(snapshot, stateRef.current);
