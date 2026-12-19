@@ -169,3 +169,96 @@ pub async fn authenticate_optional(
     }
     authenticate_bearer(pool, headers, room_code).await.map(Some)
 }
+
+/// Minimal HMAC-SHA256 (RFC 2104) using the sha2 crate.
+pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
+    const BLOCK_SIZE: usize = 64;
+    let mut key_block = [0u8; BLOCK_SIZE];
+    if key.len() > BLOCK_SIZE {
+        let digest = sha2::Sha256::digest(key);
+        key_block[..32].copy_from_slice(&digest);
+    } else {
+        key_block[..key.len()].copy_from_slice(key);
+    }
+
+    let mut ipad = [0x36u8; BLOCK_SIZE];
+    let mut opad = [0x5cu8; BLOCK_SIZE];
+    for i in 0..BLOCK_SIZE {
+        ipad[i] ^= key_block[i];
+        opad[i] ^= key_block[i];
+    }
+
+    let mut inner = sha2::Sha256::new();
+    use sha2::Digest as _;
+    inner.update(ipad);
+    inner.update(msg);
+    let inner_hash = inner.finalize();
+
+    let mut outer = sha2::Sha256::new();
+    outer.update(opad);
+    outer.update(inner_hash);
+    let outer_hash = outer.finalize();
+
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&outer_hash);
+    out
+}
+
+/// URL-safe base64 (no padding) for PKCE code challenge.
+pub fn base64url_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::new();
+    let mut i = 0;
+    while i + 3 <= bytes.len() {
+        let n = ((bytes[i] as usize) << 16) | ((bytes[i + 1] as usize) << 8) | (bytes[i + 2] as usize);
+        out.push(TABLE[(n >> 18) & 63] as char);
+        out.push(TABLE[(n >> 12) & 63] as char);
+        out.push(TABLE[(n >> 6) & 63] as char);
+        out.push(TABLE[n & 63] as char);
+        i += 3;
+    }
+    let rem = bytes.len() - i;
+    if rem == 1 {
+        let n = (bytes[i] as usize) << 16;
+        out.push(TABLE[(n >> 18) & 63] as char);
+        out.push(TABLE[(n >> 12) & 63] as char);
+    } else if rem == 2 {
+        let n = ((bytes[i] as usize) << 16) | ((bytes[i + 1] as usize) << 8);
+        out.push(TABLE[(n >> 18) & 63] as char);
+        out.push(TABLE[(n >> 12) & 63] as char);
+        out.push(TABLE[(n >> 6) & 63] as char);
+    }
+    out
+}
+
+/// Sign a UTF-8 payload string with HMAC-SHA256(secret, payload), returns `hex(payload).hex(sig)`.
+pub fn sign_oauth_state(secret: &str, payload: &str) -> String {
+    let sig = hmac_sha256(secret.as_bytes(), payload.as_bytes());
+    format!("{}.{}", hex::encode(payload.as_bytes()), hex::encode(sig))
+}
+
+/// Verify signed state; returns the payload string if signature matches.
+pub fn verify_oauth_state(secret: &str, state: &str) -> Option<String> {
+    let (payload_hex, sig_hex) = state.split_once('.')?;
+    let payload_bytes = hex::decode(payload_hex).ok()?;
+    let sig_bytes = hex::decode(sig_hex).ok()?;
+    if sig_bytes.len() != 32 {
+        return None;
+    }
+    let expected = hmac_sha256(secret.as_bytes(), &payload_bytes);
+    if !crate::auth::constant_time_eq(&expected, &sig_bytes) {
+        return None;
+    }
+    String::from_utf8(payload_bytes).ok()
+}
+
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}

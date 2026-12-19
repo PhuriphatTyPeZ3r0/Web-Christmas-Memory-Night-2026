@@ -1,18 +1,24 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Redirect, Response},
     Json,
 };
+use chrono::Utc;
+use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{
-    auth::{generate_opaque_token, verify_host_pin},
+    auth::{
+        generate_opaque_token, sign_oauth_state, verify_host_pin, verify_oauth_state,
+    },
+    sync::insert_room_event,
     db::resolve_room,
     error::{AppError, AppResult},
     state::AppState,
-    sync::insert_room_event,
 };
 
 #[derive(Debug, Deserialize)]
@@ -324,5 +330,405 @@ pub async fn join_room_handler(
         membership_id,
         participant_id,
         scope: scope_str.to_string(),
+    }))
+}
+
+// ---------- Google OAuth ----------
+
+#[derive(Debug, serde::Deserialize)]
+pub struct GoogleStartQuery {
+    pub room: Option<String>,
+    pub next: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct GoogleCallbackQuery {
+    pub code: Option<String>,
+    pub state: Option<String>,
+    pub error: Option<String>,
+}
+
+fn sanitize_next(next: &str) -> String {
+    let trimmed = next.trim();
+    if trimmed.starts_with('/') && !trimmed.starts_with("//") {
+        trimmed.chars().take(200).collect()
+    } else {
+        "/play".to_string()
+    }
+}
+
+fn percent_encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+pub async fn google_start_handler(
+    State(state): State<AppState>,
+    Query(q): Query<GoogleStartQuery>,
+) -> AppResult<Response> {
+    if state.config.google_oauth_client_id.is_empty() {
+        return Err(AppError::internal("GOOGLE_OAUTH_CLIENT_ID is not configured"));
+    }
+    let room_code = q.room.clone().unwrap_or_else(|| "XMAS26".to_string());
+    let room = resolve_room(&state.pool, &room_code).await?;
+    let next = sanitize_next(q.next.as_deref().unwrap_or("/play"));
+
+    let mut verifier_bytes = [0u8; 32];
+    OsRng.fill_bytes(&mut verifier_bytes);
+    let verifier = hex::encode(verifier_bytes);
+    let challenge = crate::auth::base64url_encode(&{
+        use sha2::Digest;
+        sha2::Sha256::digest(verifier.as_bytes())
+    });
+
+    let mut nonce_bytes = [0u8; 16];
+    OsRng.fill_bytes(&mut nonce_bytes);
+    let nonce = hex::encode(nonce_bytes);
+
+    let now = Utc::now().timestamp();
+    let payload = serde_json::json!({
+        "room": room.room_code,
+        "next": next,
+        "nonce": nonce,
+        "verifier": verifier,
+        "iat": now,
+    })
+    .to_string();
+    let signed_state = sign_oauth_state(&state.config.oauth_state_secret, &payload);
+
+    let redirect_uri = percent_encode(&state.config.google_oauth_redirect_uri);
+    let url = format!(
+        "https://accounts.google.com/o/oauth2/v2/auth?client_id={}&redirect_uri={}&response_type=code&scope=openid%20email%20profile&state={}&code_challenge={}&code_challenge_method=S256&access_type=online&prompt=select_account",
+        percent_encode(&state.config.google_oauth_client_id),
+        redirect_uri,
+        percent_encode(&signed_state),
+        challenge,
+    );
+    Ok(Redirect::temporary(&url).into_response())
+}
+
+pub async fn google_callback_handler(
+    State(state): State<AppState>,
+    Query(q): Query<GoogleCallbackQuery>,
+) -> AppResult<Response> {
+    if let Some(err) = q.error.as_deref() {
+        let loc = format!("/play?oauth_error={}", percent_encode(err));
+        return Ok(Redirect::temporary(&loc).into_response());
+    }
+    let code = q.code.as_deref().ok_or_else(|| AppError::bad_request("Missing code"))?;
+    let state_param = q.state.as_deref().ok_or_else(|| AppError::bad_request("Missing state"))?;
+    let payload_str = verify_oauth_state(&state.config.oauth_state_secret, state_param)
+        .ok_or_else(|| AppError::unauthorized("Invalid OAuth state"))?;
+    let payload: serde_json::Value = serde_json::from_str(&payload_str)
+        .map_err(|_| AppError::bad_request("Malformed OAuth state"))?;
+    let room_code = payload["room"].as_str().unwrap_or("XMAS26").to_string();
+    let next = sanitize_next(payload["next"].as_str().unwrap_or("/play"));
+    let verifier = payload["verifier"].as_str().ok_or_else(|| AppError::bad_request("Missing verifier"))?;
+    let iat = payload["iat"].as_i64().unwrap_or(0);
+    let now = Utc::now().timestamp();
+    if now - iat > 600 {
+        return Err(AppError::unauthorized("OAuth state expired"));
+    }
+
+    let room = resolve_room(&state.pool, &room_code).await?;
+
+    // Exchange code for tokens
+    let client = reqwest::Client::new();
+    let token_resp = client
+        .post("https://oauth2.googleapis.com/token")
+        .form(&[
+            ("code", code),
+            ("client_id", state.config.google_oauth_client_id.as_str()),
+            ("client_secret", state.config.google_oauth_client_secret.as_str()),
+            ("redirect_uri", state.config.google_oauth_redirect_uri.as_str()),
+            ("grant_type", "authorization_code"),
+            ("code_verifier", verifier),
+        ])
+        .send()
+        .await
+        .map_err(|e| AppError::internal(format!("Token exchange failed: {e}")))?;
+    if !token_resp.status().is_success() {
+        let body = token_resp.text().await.unwrap_or_default();
+        return Err(AppError::bad_request(format!("Token exchange rejected: {body}")));
+    }
+    let token_json: serde_json::Value = token_resp
+        .json()
+        .await
+        .map_err(|e| AppError::internal(format!("Bad token JSON: {e}")))?;
+    let access_token = token_json["access_token"]
+        .as_str()
+        .ok_or_else(|| AppError::internal("No access_token from Google"))?;
+
+    // Fetch userinfo
+    let user_resp = client
+        .get("https://openidconnect.googleapis.com/v1/userinfo")
+        .bearer_auth(access_token)
+        .send()
+        .await
+        .map_err(|e| AppError::internal(format!("Userinfo request failed: {e}")))?;
+    if !user_resp.status().is_success() {
+        let body = user_resp.text().await.unwrap_or_default();
+        return Err(AppError::bad_request(format!("Userinfo rejected: {body}")));
+    }
+    let user_info: serde_json::Value = user_resp
+        .json()
+        .await
+        .map_err(|e| AppError::internal(format!("Bad userinfo JSON: {e}")))?;
+
+    let google_sub = user_info["sub"].as_str().unwrap_or("").to_string();
+    let email = user_info["email"].as_str().unwrap_or("").to_string();
+    let email_verified = user_info["email_verified"].as_bool().unwrap_or(false);
+    let name = user_info["name"].as_str().unwrap_or("").to_string();
+    let picture = user_info["picture"].as_str().map(|s| s.to_string());
+
+    if google_sub.is_empty() || email.is_empty() {
+        return Err(AppError::bad_request("Google userinfo missing sub/email"));
+    }
+
+    // Upsert participant
+    let display_name_fallback = if !name.is_empty() {
+        name.clone()
+    } else {
+        email.split('@').next().unwrap_or("Player").to_string()
+    };
+
+    let mut tx = state.pool.begin().await?;
+
+    // Find existing participant by google_sub or email
+    let existing_pid: Option<uuid::Uuid> = sqlx::query_scalar(
+        "SELECT participant_id FROM tbl_participants WHERE (google_sub = $1 OR (email IS NOT NULL AND email = $2)) AND room_id = $3 LIMIT 1",
+    )
+    .bind(&google_sub)
+    .bind(&email)
+    .bind(room.room_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let participant_id = if let Some(pid) = existing_pid {
+        sqlx::query(
+            r#"
+            UPDATE tbl_participants
+               SET google_sub = $1,
+                   email = $2,
+                   email_verified = $3,
+                   avatar_url = COALESCE($4, avatar_url),
+                   display_name = CASE WHEN display_name IS NULL OR display_name = '' THEN $5 ELSE display_name END
+             WHERE participant_id = $6
+            "#,
+        )
+        .bind(&google_sub)
+        .bind(&email)
+        .bind(email_verified)
+        .bind(&picture)
+        .bind(&display_name_fallback)
+        .bind(pid)
+        .execute(&mut *tx)
+        .await?;
+        pid
+    } else {
+        sqlx::query_scalar(
+            r#"
+            INSERT INTO tbl_participants (room_id, display_name, avatar_url, google_sub, email, email_verified)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING participant_id
+            "#,
+        )
+        .bind(room.room_id)
+        .bind(&display_name_fallback)
+        .bind(&picture)
+        .bind(&google_sub)
+        .bind(&email)
+        .bind(email_verified)
+        .fetch_one(&mut *tx)
+        .await?
+    };
+
+    // Membership
+    let existing_mid: Option<uuid::Uuid> = sqlx::query_scalar(
+        "SELECT membership_id FROM tbl_room_memberships WHERE room_id = $1 AND participant_id = $2 LIMIT 1",
+    )
+    .bind(room.room_id)
+    .bind(participant_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let membership_id = if let Some(mid) = existing_mid {
+        if email_verified && email.to_lowercase() == state.config.host_bootstrap_email.to_lowercase() {
+            sqlx::query(
+                "UPDATE tbl_room_memberships SET role = 'host'::member_role_enum, status = 'active'::member_status_enum WHERE membership_id = $1",
+            )
+            .bind(mid)
+            .execute(&mut *tx)
+            .await?;
+        }
+        mid
+    } else {
+        let role_str = if email_verified && email.to_lowercase() == state.config.host_bootstrap_email.to_lowercase() {
+            "host"
+        } else {
+            "player"
+        };
+        sqlx::query_scalar(&format!(
+            "INSERT INTO tbl_room_memberships (room_id, participant_id, role, status) VALUES ($1, $2, '{}'::member_role_enum, 'active'::member_status_enum) RETURNING membership_id",
+            role_str
+        ))
+        .bind(room.room_id)
+        .bind(participant_id)
+        .fetch_one(&mut *tx)
+        .await?
+    };
+
+    // Create session (play scope)
+    let (raw_token, token_hash) = generate_opaque_token();
+    sqlx::query(
+        r#"
+        INSERT INTO tbl_auth_sessions (room_id, membership_id, scope, token_hash, expires_at)
+        VALUES ($1, $2, 'play'::session_scope_enum, $3, NOW() + INTERVAL '24 hours')
+        "#,
+    )
+    .bind(room.room_id)
+    .bind(membership_id)
+    .bind(&token_hash)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+
+    // Fetch display_name to decide redirect
+    let display_name: Option<String> = sqlx::query_scalar(
+        "SELECT display_name FROM tbl_participants WHERE participant_id = $1",
+    )
+    .bind(participant_id)
+    .fetch_optional(&state.pool)
+    .await?
+    .flatten();
+
+    let redirect_target = if display_name.unwrap_or_default().trim().is_empty() {
+        "/profile/setup".to_string()
+    } else {
+        next
+    };
+
+    let cookie = format!(
+        "xmas_session={}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400",
+        raw_token
+    );
+
+    let mut resp = Redirect::temporary(&redirect_target).into_response();
+    resp.headers_mut().insert(
+        header::SET_COOKIE,
+        cookie.parse().unwrap(),
+    );
+    Ok(resp)
+}
+
+pub async fn logout_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Response> {
+    let token = headers
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| {
+            c.split(';').find_map(|p| {
+                let p = p.trim();
+                p.strip_prefix("xmas_session=").map(|t| t.to_string())
+            })
+        })
+        .or_else(|| crate::auth::extract_bearer_token(&headers));
+
+    if let Some(raw) = token {
+        let hash = crate::auth::hash_session_token(&raw);
+        let _ = sqlx::query("UPDATE tbl_auth_sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL")
+            .bind(&hash)
+            .execute(&state.pool)
+            .await;
+    }
+
+    let mut resp = StatusCode::NO_CONTENT.into_response();
+    resp.headers_mut().insert(
+        header::SET_COOKIE,
+        "xmas_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0".parse().unwrap(),
+    );
+    Ok(resp)
+}
+
+// ---------- /api/me ----------
+
+#[derive(Debug, serde::Serialize)]
+pub struct MeResponse {
+    pub participant_id: Option<uuid::Uuid>,
+    pub membership_id: uuid::Uuid,
+    pub role: String,
+    pub scope: String,
+    pub display_name: String,
+    pub email: Option<String>,
+    pub email_verified: bool,
+    pub avatar_url: Option<String>,
+    pub pronouns_or_tag: Option<String>,
+    pub costume_title: Option<String>,
+    pub gift_box_number: Option<i32>,
+    pub default_show_on_tv: bool,
+    pub audio_pref_muted: bool,
+}
+
+pub async fn me_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> AppResult<Json<MeResponse>> {
+    let raw_token = headers
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| {
+            c.split(';').find_map(|p| {
+                let p = p.trim();
+                p.strip_prefix("xmas_session=").map(|t| t.to_string())
+            })
+        })
+        .or_else(|| crate::auth::extract_bearer_token(&headers))
+        .ok_or_else(|| AppError::unauthorized("Missing session"))?;
+
+    let token_hash = crate::auth::hash_session_token(&raw_token);
+
+    let row = sqlx::query(
+        r#"
+        SELECT s.membership_id, s.scope::text AS scope, m.role::text AS role,
+               m.participant_id, p.display_name, p.email, p.email_verified,
+               p.avatar_url, p.pronouns_or_tag, p.costume_title, p.gift_box_number,
+               p.default_show_on_tv, p.audio_pref_muted
+          FROM tbl_auth_sessions s
+          JOIN tbl_room_memberships m ON m.membership_id = s.membership_id
+          LEFT JOIN tbl_participants p ON p.participant_id = m.participant_id
+         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+         LIMIT 1
+        "#,
+    )
+    .bind(&token_hash)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::unauthorized("Invalid session"))?;
+
+    Ok(Json(MeResponse {
+        participant_id: row.try_get("participant_id").ok(),
+        membership_id: row.try_get("membership_id")?,
+        role: row.try_get("role")?,
+        scope: row.try_get("scope")?,
+        display_name: row.try_get::<Option<String>, _>("display_name").ok().flatten().unwrap_or_default(),
+        email: row.try_get("email").ok(),
+        email_verified: row.try_get("email_verified").unwrap_or(false),
+        avatar_url: row.try_get("avatar_url").ok(),
+        pronouns_or_tag: row.try_get("pronouns_or_tag").ok(),
+        costume_title: row.try_get("costume_title").ok(),
+        gift_box_number: row.try_get("gift_box_number").ok(),
+        default_show_on_tv: row.try_get("default_show_on_tv").unwrap_or(false),
+        audio_pref_muted: row.try_get("audio_pref_muted").unwrap_or(false),
     }))
 }

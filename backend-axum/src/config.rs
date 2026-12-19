@@ -8,6 +8,11 @@ pub struct Config {
     pub tv_stage_dir: String,
     pub assets_baked_dir: String,
     pub audio_dir: String,
+    pub google_oauth_client_id: String,
+    pub google_oauth_client_secret: String,
+    pub google_oauth_redirect_uri: String,
+    pub host_bootstrap_email: String,
+    pub oauth_state_secret: String,
 }
 
 impl Config {
@@ -35,6 +40,15 @@ impl Config {
         let audio_dir = env::var("AUDIO_DIR")
             .unwrap_or_else(|_| "../public/audio".to_string());
 
+        let google_oauth_client_id = env::var("GOOGLE_OAUTH_CLIENT_ID").unwrap_or_default();
+        let google_oauth_client_secret = env::var("GOOGLE_OAUTH_CLIENT_SECRET").unwrap_or_default();
+        let google_oauth_redirect_uri = env::var("GOOGLE_OAUTH_REDIRECT_URI")
+            .unwrap_or_else(|_| "http://localhost:8080/api/auth/google/callback".to_string());
+        let host_bootstrap_email =
+            env::var("HOST_BOOTSTRAP_EMAIL").unwrap_or_else(|_| "phuriphathem@gmail.com".to_string());
+        let oauth_state_secret =
+            env::var("OAUTH_STATE_SECRET").unwrap_or_else(|_| "change-me-32-bytes".to_string());
+
         Ok(Self {
             database_url,
             port,
@@ -42,6 +56,11 @@ impl Config {
             tv_stage_dir,
             assets_baked_dir,
             audio_dir,
+            google_oauth_client_id,
+            google_oauth_client_secret,
+            google_oauth_redirect_uri,
+            host_bootstrap_email,
+            oauth_state_secret,
         })
     }
 }

@@ -36,6 +36,10 @@ pub fn build_router(state: AppState) -> Router {
         // Auth
         .route("/api/rooms/:code/auth/pin", post(auth::host_pin_auth_handler))
         .route("/api/rooms/:code/auth/join", post(auth::join_room_handler))
+        .route("/api/auth/google/start", get(auth::google_start_handler))
+        .route("/api/auth/google/callback", get(auth::google_callback_handler))
+        .route("/api/auth/logout", post(auth::logout_handler))
+        .route("/api/me", get(auth::me_handler))
         // Snapshot & Realtime Sync / Replay
         .route("/api/rooms/:code/snapshot", get(snapshot::snapshot_handler))
         .route("/api/rooms/:code/events", get(replay_events_handler))
