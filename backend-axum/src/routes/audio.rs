@@ -1,17 +1,22 @@
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
+    response::Response,
     Json,
 };
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use sqlx::Row;
 use uuid::Uuid;
 
 use crate::{
     auth::authenticate_bearer,
     error::{AppError, AppResult},
+    idempotency::{
+        commit_with_idempotency, extract_idempotency_key, fetch_idempotent_response,
+        idempotent_replay_response,
+    },
     state::AppState,
     sync::insert_room_event,
 };
@@ -39,9 +44,16 @@ pub async fn update_audio_settings_handler(
     Path(code): Path<String>,
     headers: HeaderMap,
     Json(body): Json<UpdateAudioSettingsRequest>,
-) -> AppResult<Json<Value>> {
+) -> AppResult<Response> {
     let auth = authenticate_bearer(&state.pool, &headers, &code).await?;
     auth.require_host()?;
+
+    let idem_key = extract_idempotency_key(&headers)?;
+    if let Some(cached) =
+        fetch_idempotent_response(&state.pool, auth.room_id, idem_key.as_deref()).await?
+    {
+        return Ok(idempotent_replay_response(cached));
+    }
 
     if let Some(v) = body.bgm_volume {
         if !(0.0..=1.0).contains(&v) || v.is_nan() {
@@ -106,16 +118,31 @@ pub async fn update_audio_settings_handler(
     )
     .await?;
 
-    tx.commit().await?;
-    state.hub.publish(envelope.clone()).await;
-
-    Ok(Json(json!({
+    let response_body = json!({
         "bgm_volume": bgm_volume,
         "sfx_volume": sfx_volume,
         "audio_owner": audio_owner,
         "updated_at": updated_at,
         "event_seq": envelope.event_seq
-    })))
+    });
+
+    let (resp, committed) = commit_with_idempotency(
+        &state.pool,
+        tx,
+        auth.room_id,
+        Some(auth.membership_id),
+        "audio.settings",
+        idem_key.as_deref(),
+        Some("audio_settings"),
+        response_body,
+    )
+    .await?;
+
+    if committed {
+        state.hub.publish(envelope).await;
+    }
+
+    Ok(resp)
 }
 
 /// `POST /api/rooms/:code/audio/events` (host only)
@@ -124,9 +151,16 @@ pub async fn trigger_audio_event_handler(
     Path(code): Path<String>,
     headers: HeaderMap,
     Json(body): Json<TriggerAudioEventRequest>,
-) -> AppResult<Json<Value>> {
+) -> AppResult<Response> {
     let auth = authenticate_bearer(&state.pool, &headers, &code).await?;
     auth.require_host()?;
+
+    let idem_key = extract_idempotency_key(&headers)?;
+    if let Some(cached) =
+        fetch_idempotent_response(&state.pool, auth.room_id, idem_key.as_deref()).await?
+    {
+        return Ok(idempotent_replay_response(cached));
+    }
 
     let duck_bgm = body.duck_bgm.unwrap_or(true);
     let duck_level = body.duck_level.unwrap_or(0.20);
@@ -244,10 +278,7 @@ pub async fn trigger_audio_event_handler(
     )
     .await?;
 
-    tx.commit().await?;
-    state.hub.publish(envelope.clone()).await;
-
-    Ok(Json(json!({
+    let response_body = json!({
         "event_id": event_id,
         "track_id": track_id,
         "title": title,
@@ -260,5 +291,24 @@ pub async fn trigger_audio_event_handler(
         "status": "queued",
         "triggered_at": triggered_at,
         "event_seq": envelope.event_seq
-    })))
+    });
+
+    let target_ref = event_id.to_string();
+    let (resp, committed) = commit_with_idempotency(
+        &state.pool,
+        tx,
+        auth.room_id,
+        Some(auth.membership_id),
+        "audio.trigger_event",
+        idem_key.as_deref(),
+        Some(&target_ref),
+        response_body,
+    )
+    .await?;
+
+    if committed {
+        state.hub.publish(envelope).await;
+    }
+
+    Ok(resp)
 }
