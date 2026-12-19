@@ -34,6 +34,7 @@ import {
   createRoomApiClient,
   DEFAULT_ROOM_CODE,
   getApiBaseUrl,
+  getMe,
   getStoredToken,
   mapSfxKindToTrackTitle,
   mapSnapshotToPartyState,
@@ -788,12 +789,21 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
 
   const refreshFromBackend = useCallback(async () => {
     try {
-      const preferredScope = getStoredToken('host', roomCode)
+      let preferredScope = getStoredToken('host', roomCode)
         ? 'host'
         : getStoredToken('play', roomCode)
           ? 'play'
           : undefined;
-      const snapshot = await api.getSnapshot(preferredScope, preferredScope === 'play');
+      if (!preferredScope) {
+        try {
+          const me = await getMe(backendUrl);
+          if (me.role === 'host') preferredScope = 'host';
+          else if (me.participant_id) preferredScope = 'play';
+        } catch {
+          // Keep undefined when no session cookie is available.
+        }
+      }
+      const snapshot = await api.getSnapshot(preferredScope as 'host' | 'play' | 'tv' | undefined, preferredScope === 'play');
       const { state: mapped, meta } = mapSnapshotToPartyState(snapshot, stateRef.current);
       liveMetaRef.current = meta;
       stateRef.current = mapped;
@@ -946,8 +956,15 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
 
       setSyncMode('live');
       syncModeRef.current = 'live';
-      // In live mode, require real bearer token for host authentication
-      setHostAuthenticated(Boolean(getStoredToken('host', roomCode)));
+      // In live mode, require real bearer token or Google OAuth cookie session for host authentication
+      let hostAuthed = Boolean(getStoredToken('host', roomCode));
+      try {
+        const me = await getMe(backendUrl);
+        if (me.role === 'host') hostAuthed = true;
+      } catch {
+        // Not signed in via Google; fall back to PIN token check.
+      }
+      setHostAuthenticated(hostAuthed);
 
       await refreshFromBackend();
       if (cancelled) return;

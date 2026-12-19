@@ -77,12 +77,8 @@ pub async fn delete_participant_handler(
     }
 
     let mut tx = state.pool.begin().await?;
-    sqlx::query("DELETE FROM tbl_room_memberships WHERE room_id = $1 AND participant_id = $2")
-        .bind(room.room_id)
-        .bind(participant_id)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("DELETE FROM tbl_participants WHERE room_id = $1 AND participant_id = $2")
+    // Soft delete: mark membership as kicked instead of removing rows.
+    sqlx::query("UPDATE tbl_room_memberships SET status = 'kicked'::member_status_enum WHERE room_id = $1 AND participant_id = $2")
         .bind(room.room_id)
         .bind(participant_id)
         .execute(&mut *tx)

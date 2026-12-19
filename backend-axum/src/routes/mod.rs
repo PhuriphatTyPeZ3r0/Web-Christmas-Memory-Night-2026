@@ -136,6 +136,7 @@ fn build_cors_layer(origins: &[String]) -> CorsLayer {
     let expose_headers = [HeaderName::from_static("x-idempotent-replay")];
 
     let base = CorsLayer::new()
+        .allow_credentials(true)
         .allow_methods([
             Method::GET,
             Method::POST,

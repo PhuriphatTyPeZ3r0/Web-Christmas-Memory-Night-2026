@@ -590,14 +590,21 @@ pub async fn google_callback_handler(
         .await?
     };
 
-    // Create session (play scope)
+    // Create session (host scope for bootstrap host, otherwise play)
+    let session_scope = if email_verified && email.to_lowercase() == state.config.host_bootstrap_email.to_lowercase() {
+        "host"
+    } else {
+        "play"
+    };
     let (raw_token, token_hash) = generate_opaque_token();
-    sqlx::query(
+    let scope_sql = format!("'{}'::session_scope_enum", session_scope);
+    sqlx::query(&format!(
         r#"
         INSERT INTO tbl_auth_sessions (room_id, membership_id, scope, token_hash, expires_at)
-        VALUES ($1, $2, 'play'::session_scope_enum, $3, NOW() + INTERVAL '24 hours')
+        VALUES ($1, $2, {}, $3, NOW() + INTERVAL '24 hours')
         "#,
-    )
+        scope_sql
+    ))
     .bind(room.room_id)
     .bind(membership_id)
     .bind(&token_hash)

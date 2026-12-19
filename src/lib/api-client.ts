@@ -455,6 +455,7 @@ export async function apiRequest<T>(
   const res = await fetchImpl(url, {
     method,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
@@ -837,6 +838,9 @@ export function connectRoomRealtime(
         'hello',
         'scene_changed',
         'participant_joined',
+        'participant_updated',
+        'participant_removed',
+        'profile_updated',
         'costume_entry_updated',
         'costume_vote_updated',
         'costume_revealed',

@@ -104,8 +104,17 @@ pub async fn authenticate_bearer(
     headers: &HeaderMap,
     room_code: &str,
 ) -> AppResult<AuthContext> {
-    let raw_token = extract_bearer_token(headers)
-        .ok_or_else(|| AppError::unauthorized("Missing or invalid Authorization Bearer token"))?;
+    let raw_token = headers
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| {
+            c.split(';').find_map(|p| {
+                let p = p.trim();
+                p.strip_prefix("xmas_session=").map(|t| t.to_string())
+            })
+        })
+        .or_else(|| extract_bearer_token(headers))
+        .ok_or_else(|| AppError::unauthorized("Missing or invalid session token"))?;
     let token_hash = hash_session_token(&raw_token);
 
     let row = sqlx::query(

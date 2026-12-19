@@ -114,6 +114,7 @@ pub async fn snapshot_handler(
           LEFT JOIN tbl_room_memberships m
                  ON m.participant_id = p.participant_id AND m.room_id = p.room_id
          WHERE p.room_id = $1
+           AND (m.membership_id IS NULL OR m.status = 'active')
          ORDER BY p.joined_at ASC, p.display_name ASC
         "#,
     )
