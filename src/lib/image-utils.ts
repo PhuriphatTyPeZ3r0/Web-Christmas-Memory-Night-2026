@@ -4,7 +4,7 @@
  * 2. Composite Single Shot or 4-Cut Photo Strip onto an HTML5 Canvas using the pre-baked
  *    transparent PNG frames (/baked/photobooth-frame-single.png & /baked/photobooth-frame-4cut.png)
  *    aligned strictly to photo_windows from public/baked/manifest.json, with canvas fallback.
- * 3. Generate Frozen Aurora Mock Studio Camera canvases when a device has no webcam.
+ * 3. Require a real camera or uploaded image when capturing photos.
  */
 
 export interface PhotoWindowRect {
@@ -279,81 +279,4 @@ export async function renderPhotoboothFrameAsync(
 ): Promise<string> {
   const overlay = await loadBakedPhotoboothFrame(mode);
   return renderPhotoboothFrame(sources, mode, photographerName, overlay);
-}
-
-/**
- * Generates a Frozen Aurora studio-lit mock shot when no webcam is attached.
- */
-export function createMockStudioCanvas(
-  participantName: string,
-  shotIndex: number
-): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = 720;
-  canvas.height = 540;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
-
-  const themes = [
-    { bgA: '#0C233F', bgB: '#051326', accent: '#2ED8A3', badge: 'POSE 01', pose: 'ยิ้มหวานใต้แสงออโรร่า' },
-    { bgA: '#2A1422', bgB: '#08182E', accent: '#F6C453', badge: 'POSE 02', pose: 'ชูสองนิ้วรับของขวัญปีใหม่' },
-    { bgA: '#0E2E47', bgB: '#051326', accent: '#B8E3F2', badge: 'POSE 03', pose: 'ทำหน้าตลกสุดพลังประจำแก๊ง' },
-    { bgA: '#162845', bgB: '#051326', accent: '#2ED8A3', badge: 'POSE 04', pose: 'หัวใจดวงโตให้เพื่อนทุกคน' },
-  ];
-  const theme = themes[shotIndex % themes.length];
-
-  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  grad.addColorStop(0, theme.bgA);
-  grad.addColorStop(1, theme.bgB);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // Volumetric emerald aurora ribbon & fairy gold bokeh
-  ctx.fillStyle = 'rgba(46, 216, 163, 0.16)';
-  ctx.beginPath();
-  ctx.arc(140, 120, 96, 0, Math.PI * 2);
-  ctx.arc(570, 150, 118, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(246, 196, 83, 0.15)';
-  ctx.beginPath();
-  ctx.arc(540, 430, 80, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Ice-rim viewfinder brackets
-  ctx.strokeStyle = 'rgba(230, 247, 255, 0.45)';
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
-
-  // Crystal monogram medallion
-  ctx.fillStyle = 'rgba(230, 247, 255, 0.1)';
-  ctx.beginPath();
-  ctx.arc(canvas.width / 2, 210, 68, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = theme.accent;
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#E6F7FF';
-  ctx.font = '700 54px sans-serif';
-  ctx.fillText(participantName.charAt(0) || '★', canvas.width / 2, 230);
-
-  ctx.fillStyle = theme.accent;
-  ctx.font = '700 16px sans-serif';
-  ctx.fillText(`${theme.badge}  •  FROZEN AURORA MOCK CAMERA`, canvas.width / 2, 102);
-
-  ctx.fillStyle = '#F7FBFF';
-  ctx.font = '700 36px sans-serif';
-  ctx.fillText(participantName, canvas.width / 2, 342);
-
-  ctx.fillStyle = '#F6C453';
-  ctx.font = '600 24px sans-serif';
-  ctx.fillText(theme.pose, canvas.width / 2, 392);
-
-  ctx.fillStyle = 'rgba(184, 227, 242, 0.8)';
-  ctx.font = '500 16px sans-serif';
-  ctx.fillText('25 DEC 2026 • คืนแห่งความทรงจำ', canvas.width / 2, 456);
-
-  return canvas;
 }

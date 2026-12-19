@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import type { Participant, PhotoItem } from '@/lib/types';
 import {
-  createMockStudioCanvas,
   loadBakedPhotoboothFrame,
   loadImage,
   renderPhotoboothFrameAsync,
@@ -71,7 +70,7 @@ export function PlayPhotoboothTab({
     videoRef.current.srcObject = streamRef.current;
     videoRef.current.play().catch(() => {
       if (mountedRef.current) {
-        setCameraError('ไม่สามารถเล่นภาพจากกล้องอัตโนมัติได้ — ใช้กล้องจำลองหรืออัปโหลดรูปแทนได้ทันที');
+        setCameraError('Camera unavailable. Allow camera access or upload a photo.');
       }
     });
   }, [cameraActive]);
@@ -79,7 +78,7 @@ export function PlayPhotoboothTab({
   const startCamera = async () => {
     setCameraError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('เบราว์เซอร์นี้ไม่รองรับกล้อง ใช้กล้องจำลองหรืออัปโหลดรูปแทนได้เลย');
+      setCameraError('Camera unavailable. Allow camera access or upload a photo.');
       return;
     }
     try {
@@ -94,14 +93,14 @@ export function PlayPhotoboothTab({
       streamRef.current = stream;
       setCameraActive(true);
     } catch {
-      setCameraError('ไม่พบกล้องหรือไม่ได้รับอนุญาต — ใช้ปุ่ม “ถ่ายด้วยกล้องจำลอง” หรืออัปโหลดรูปได้ทันที');
+      setCameraError('Camera unavailable. Allow camera access or upload a photo.');
     }
   };
 
   const captureSingleFrameFromVideo = (shotIdx: number): HTMLCanvasElement => {
     const video = videoRef.current;
     if (!video || video.readyState < 2 || !video.videoWidth) {
-      return createMockStudioCanvas(me.name, shotIdx);
+      throw new Error('Camera is not ready. Start the camera or upload a photo.');
     }
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
@@ -117,8 +116,12 @@ export function PlayPhotoboothTab({
 
   const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
-  const runCaptureSequence = async (useMockStudio: boolean) => {
+  const runCaptureSequence = async () => {
     if (capturing) return;
+    if (!cameraActive || !videoRef.current?.videoWidth) {
+      setCameraError('Start the camera or upload a photo before capturing.');
+      return;
+    }
     setCapturing(true);
     setCameraError(null);
     setResultPhoto(null);
@@ -143,10 +146,7 @@ export function PlayPhotoboothTab({
         setFlashKey((k) => k + 1);
         void audioEngine.playSfx('shutter');
 
-        const frame =
-          !useMockStudio && cameraActive && videoRef.current
-            ? captureSingleFrameFromVideo(shot)
-            : createMockStudioCanvas(me.name, shot);
+        const frame = captureSingleFrameFromVideo(shot);
         capturedCanvases.push(frame);
         await sleep(360);
       }
@@ -195,7 +195,7 @@ export function PlayPhotoboothTab({
       setResultPhoto(saved);
     } catch {
       if (mountedRef.current) {
-        setCameraError('ไม่สามารถโหลดไฟล์รูปภาพได้ กรุณาเลือกไฟล์ JPG/PNG ที่สมบูรณ์ครับ');
+        setCameraError('Camera unavailable. Allow camera access or upload a photo.');
       }
     } finally {
       if (mountedRef.current) {
@@ -276,7 +276,7 @@ export function PlayPhotoboothTab({
                 กรอบ “คืนแห่งความทรงจำ • 2026 • อ้ายมาสี่คน”
               </p>
               <p className="text-xs text-aurora-muted leading-relaxed">
-                เปิดกล้อง หรือกด “ถ่ายด้วยกล้องจำลอง” เพื่อนับถอยหลัง 3-2-1 และซ้อนกรอบ Frozen Aurora PNG จริงอัตโนมัติ
+                Start the camera or upload real photos to create a framed photo.
               </p>
             </div>
           )}
@@ -351,15 +351,15 @@ export function PlayPhotoboothTab({
 
         <button
           type="button"
-          disabled={capturing}
-          onClick={() => void runCaptureSequence(!cameraActive)}
+          disabled={capturing || !cameraActive}
+          onClick={() => void runCaptureSequence()}
           className="tactile-btn w-full min-h-[52px] rounded-2xl bg-aurora-crimson hover:bg-aurora-crimson-deep disabled:opacity-60 text-aurora-ink font-display font-bold text-base shadow-crimson-seal border border-aurora-gold/45"
         >
           {capturing
             ? 'กำลังถ่ายภาพ...'
             : cameraActive
               ? `ถ่ายจริง 3-2-1 (${mode === '4cut' ? '4 ช็อต' : '1 ช็อต'})`
-              : `ถ่ายด้วยกล้องจำลอง 3-2-1 (${mode === '4cut' ? '4 ช็อต' : '1 ช็อต'})`}
+              : `Start camera to capture (${mode === '4cut' ? '4 photos' : '1 photo'})`}
         </button>
       </section>
 

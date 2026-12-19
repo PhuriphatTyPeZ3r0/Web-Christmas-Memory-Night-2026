@@ -35,8 +35,8 @@ Internet ──HTTPS(443)──▶ Caddy (TLS อัตโนมัติ, singl
   - `docker-compose.prod.yml` — stack: `backend`, `web`, `caddy`
   - `provision_aws.py` / `teardown_aws.py` — สร้าง/ลบทรัพยากร AWS (idempotent)
   - `ec2_bootstrap.sh` — สร้าง swap 4 GB + ติดตั้ง Docker/Compose บนเครื่อง EC2
-  - `reset_db.py` — ล้าง schema แล้วรัน `sql/001_christmas_memory_neon_rbac_v5.sql` + `sql/seed_prod.sql`
-- Seed production (`sql/seed_prod.sql`) เป็นข้อมูลสะอาด: ห้อง `XMAS26`, ผู้ร่วมงาน 8 คน, host PIN, membership, คำศัพท์เกม, บทลงโทษ, กล่องของขวัญ 8 กล่อง + derangement batch, แทร็กเสียง/BGM map — **ไม่มี** ตัวอย่างชุด/โหวต/รูป/ข้อความความทรงจำ (ผู้ร่วมงานสร้างสดผ่าน `/play`)
+  - `reset_db.py` — สำรองฐานข้อมูล ล้างข้อมูลเฉพาะห้องที่ระบุ แล้วใส่ production seed โดยเก็บ schema ไว้
+- Seed production (`sql/seed_prod.sql`) เป็นข้อมูลสะอาด: ห้อง `XMAS26`, ผู้เข้างาน `Host`, host PIN, membership ของ host และ TV stage, แทร็กเสียง/BGM map — **ไม่มี** ผู้ร่วมงานตัวอย่าง, คำศัพท์เกม, บทลงโทษ, กล่องของขวัญ, ชุด/โหวต/รูป/ข้อความความทรงจำ (ผู้ร่วมงานเข้าร่วมและสร้างข้อมูลสดผ่าน `/play`)
 
 ## ไฟล์ลับ (อยู่นอก Google Drive — ห้าม commit)
 
@@ -75,8 +75,10 @@ ssh -i ~/.ssh/xmas-prod-2026.pem ubuntu@18.139.30.124 \
 
 ```bash
 cd "H:/My Drive/04_Projects_Portfolio/01_Dev_Engineering/Web-Christmas-Memory-Night-2026"
-python deploy/reset_db.py "%LOCALAPPDATA%/xmas-deploy/neon.prod.env"
+python deploy/reset_db.py "%LOCALAPPDATA%/xmas-deploy/neon.prod.env" --room XMAS26
 ```
+
+สคริปต์สร้าง full database backup แบบ custom format ก่อนเริ่ม และจะไม่แก้ฐานข้อมูลหาก `pg_dump` ล้มเหลว จากนั้นลบแถวห้อง `XMAS26` ซึ่ง cascade เฉพาะข้อมูลของห้องนั้น แล้ว seed ใหม่ใน transaction เดียว โดยไม่ลบ schema, extension หรือห้องอื่น เก็บไฟล์ dump ไว้นอก repository และตรวจว่าสามารถ restore ได้
 
 > ใช้สคริปต์นี้หลังการทดสอบ/QA ทุกครั้ง เพราะ QA จะสร้างรูป, ความทรงจำ, การเปิดกล่องของขวัญทดสอบ
 
@@ -84,7 +86,7 @@ python deploy/reset_db.py "%LOCALAPPDATA%/xmas-deploy/neon.prod.env"
 
 ```bash
 node qa/run_qa.mjs https://xmas.18-139-30-124.sslip.io
-python deploy/reset_db.py "%LOCALAPPDATA%/xmas-deploy/neon.prod.env"
+python deploy/reset_db.py "%LOCALAPPDATA%/xmas-deploy/neon.prod.env" --room XMAS26
 ```
 
 ### 5) เปลี่ยน Host PIN
@@ -114,7 +116,7 @@ WHERE room_id = '11111111-1111-4111-8111-000000000001' AND role = 'host';
 
 ### 7) มือถือผู้ร่วมงาน
 
-สแกน QR บนหน้าจอทีวี (ชี้ไปที่ `https://xmas.18-139-30-124.sslip.io/play?room=XMAS26`) แล้วเลือกชื่อตัวเองจากรายชื่อ 8 คน (ก้อง, น้ำ, บาส, พี่เจมส์, มิ้นท์, อาร์ม, เต้, แพร)
+สแกน QR บนหน้าจอทีวี (ชี้ไปที่ `https://xmas.18-139-30-124.sslip.io/play?room=XMAS26`) แล้วกรอกชื่อตัวเองเพื่อเข้าร่วม (ไม่มีรายชื่อตัวอย่างในระบบ)
 
 ### 8) ลบทรัพยากรหลังงานจบ (หยุดค่าใช้จ่าย)
 

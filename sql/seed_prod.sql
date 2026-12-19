@@ -1,16 +1,16 @@
 -- =============================================================================
--- Seed Data: seed_prod.sql (clean production seed: room, 8 participants, host PIN 2026, 8 memberships, preset words & penalties, gift boxes + derangement batch, audio tracks/BGM map, initial event)
--- Note: demo costumes, votes, photobooth photos and memories are intentionally omitted; guests create them live via /play.
+-- Production seed: empty room + host and TV-stage access + audio configuration. No demo party content.
+-- Guests join at runtime. No sample participants, game words, penalties, gifts, photos, costumes, votes, or memories are inserted.
 -- Room:      XMAS26 ("คืนแห่งความทรงจำ")
 -- Prod Host: อาร์ม (PIN: 2026 -> verified RFC 9106 Argon2id PHC hash)
 -- =============================================================================
 
 BEGIN;
 
--- Deterministic Dev UUIDs for room XMAS26
+-- Stable IDs for the production room XMAS26
 -- Room:        11111111-1111-4111-8111-000000000001
--- Participants: 22222222-2222-4222-8222-000000000001..08
--- Memberships:  33333333-3333-4333-8333-000000000001..09 (09 = tv_stage)
+-- Host participant: 22222222-2222-4222-8222-000000000001
+-- Memberships: host 001, TV stage 009
 
 -- -----------------------------------------------------------------------------
 -- 1. Room, State, Settings, Audio Settings
@@ -19,7 +19,7 @@ INSERT INTO tbl_rooms (room_id, room_code, event_title)
 VALUES (
     '11111111-1111-4111-8111-000000000001',
     'XMAS26',
-    'คืนแห่งความทรงจำ'
+    'Christmas Memory Night 2026'
 );
 
 INSERT INTO tbl_room_states (
@@ -36,8 +36,8 @@ VALUES (
     '11111111-1111-4111-8111-000000000001',
     'lobby',
     FALSE,
-    'headbanz',
-    'อ้ายมาสี่คน',
+    NULL,
+    NULL,
     60,
     NULL,
     1
@@ -74,20 +74,16 @@ VALUES (
 );
 
 -- -----------------------------------------------------------------------------
--- 2. Participants (8 friends) & RBAC Memberships (Host PIN = 2026, TV Stage, 7 Players)
+-- 2. Production identities: host and TV stage only. Guests join at runtime.
 -- -----------------------------------------------------------------------------
 INSERT INTO tbl_participants (participant_id, room_id, display_name, avatar_url)
-VALUES
-    ('22222222-2222-4222-8222-000000000001', '11111111-1111-4111-8111-000000000001', 'อาร์ม',     '/assets/avatars/arm.svg'),
-    ('22222222-2222-4222-8222-000000000002', '11111111-1111-4111-8111-000000000001', 'พี่เจมส์',  '/assets/avatars/james.svg'),
-    ('22222222-2222-4222-8222-000000000003', '11111111-1111-4111-8111-000000000001', 'มิ้นท์',    '/assets/avatars/mint.svg'),
-    ('22222222-2222-4222-8222-000000000004', '11111111-1111-4111-8111-000000000001', 'ก้อง',      '/assets/avatars/kong.svg'),
-    ('22222222-2222-4222-8222-000000000005', '11111111-1111-4111-8111-000000000001', 'แพร',       '/assets/avatars/prae.svg'),
-    ('22222222-2222-4222-8222-000000000006', '11111111-1111-4111-8111-000000000001', 'เต้',       '/assets/avatars/tae.svg'),
-    ('22222222-2222-4222-8222-000000000007', '11111111-1111-4111-8111-000000000001', 'บาส',       '/assets/avatars/bas.svg'),
-    ('22222222-2222-4222-8222-000000000008', '11111111-1111-4111-8111-000000000001', 'น้ำ',       '/assets/avatars/nam.svg');
+VALUES (
+    '22222222-2222-4222-8222-000000000001',
+    '11111111-1111-4111-8111-000000000001',
+    'Host',
+    NULL
+);
 
--- Verified Argon2id PHC hash for dev PIN '2026' (m=19456, t=2, p=1, RFC 9106 verified)
 INSERT INTO tbl_room_memberships (membership_id, room_id, participant_id, role, status, host_pin_hash)
 VALUES
     (
@@ -98,81 +94,16 @@ VALUES
         'active',
         '$argon2id$v=19$m=19456,t=2,p=1$Ce2vWoBdUmVgy6QnJgwfJQ$Nt6uhkg2ApxUEPABbhxOD1PuTz2Zlc5JvDK4fKRA2f0'
     ),
-    ('33333333-3333-4333-8333-000000000002', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000002', 'player',   'active', NULL),
-    ('33333333-3333-4333-8333-000000000003', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000003', 'player',   'active', NULL),
-    ('33333333-3333-4333-8333-000000000004', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000004', 'player',   'active', NULL),
-    ('33333333-3333-4333-8333-000000000005', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000005', 'player',   'active', NULL),
-    ('33333333-3333-4333-8333-000000000006', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000006', 'player',   'active', NULL),
-    ('33333333-3333-4333-8333-000000000007', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000007', 'player',   'active', NULL),
-    ('33333333-3333-4333-8333-000000000008', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000008', 'player',   'active', NULL),
-    ('33333333-3333-4333-8333-000000000009', '11111111-1111-4111-8111-000000000001', NULL,                                   'tv_stage', 'active', NULL);
+    (
+        '33333333-3333-4333-8333-000000000009',
+        '11111111-1111-4111-8111-000000000001',
+        NULL,
+        'tv_stage',
+        'active',
+        NULL
+    );
 
--- -----------------------------------------------------------------------------
--- 5. Party Game Words (30 Preset Thai Words + 2 Custom Words) & 6 Penalties
--- -----------------------------------------------------------------------------
-INSERT INTO tbl_game_words (room_id, game_type, category, word_text, is_custom, submitted_by, is_used)
-VALUES
-    -- General (10)
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'ซานต้าคลอส',           FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'กวางเรนเดียร์',        FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'ต้นคริสต์มาส',         FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'มนุษย์หิมะ',           FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'ถุงเท้าของขวัญ',       FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'ช็อกโกแลตร้อน',        FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'คุกกี้ขิง',             FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'ระฆังทอง',             FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'ปล่องไฟ',              FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'general', 'ดาวบนยอดต้นไม้',       FALSE, NULL, FALSE),
-    -- Funny (10)
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'หมูกระทะเที่ยงคืน',     FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'ซานต้าติดปล่องไฟ',      FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'ตื่นสายวันคริสต์มาส',   FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'จับได้ของขวัญตัวเอง',   FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'ลืมห่อของขวัญ',         FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'เป่ายิ้งฉุบแพ้สามรอบ',  FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'กินชาบูจนหลับ',         FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'ร้องเพลงเพี้ยนสุดซอย',  FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'มือถือแบตเหลือ 1%',     FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'funny',   'แมวปัดต้นคริสต์มาสล้ม', FALSE, NULL, FALSE),
-    -- Inside Jokes (10)
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'อ้ายมาสี่คน',           FALSE, NULL, TRUE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'งบสามร้อยจริงเหรอ',     FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'ปิดตาตีหัวพ่อง',        FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'แก๊งค์คืนแห่งความทรงจำ', FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'ใครขโมยหมูสามชั้น',     FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'เปิดเพลงดังกว่าเพื่อนบ้าน', FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'สัญญาว่าจะไม่เมา',      FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'ถ่ายสี่ช็อตหน้าไม่ซ้ำ', FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'พี่เจมส์เลี้ยงน้ำ',      FALSE, NULL, FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'both', 'inside',  'เจอกันอีกทีปีหน้า',     FALSE, NULL, FALSE),
-    -- Custom submitted by participants (2)
-    ('11111111-1111-4111-8111-000000000001', 'headbanz', 'custom', 'หมูกรอบในตำนาน', TRUE, '22222222-2222-4222-8222-000000000001', FALSE),
-    ('11111111-1111-4111-8111-000000000001', 'lipread',  'custom', 'ซานต้าส่งแกร็บ',  TRUE, '22222222-2222-4222-8222-000000000003', FALSE);
-
-INSERT INTO tbl_penalties (room_id, title, slice_color, is_active)
-VALUES
-    ('11111111-1111-4111-8111-000000000001', 'เต้น Jingle Bells 15 วิ',      '#C62828', TRUE),
-    ('11111111-1111-4111-8111-000000000001', 'ร้องเพลงท่อนฮุคเสียงเป็ด',    '#1B5E20', TRUE),
-    ('11111111-1111-4111-8111-000000000001', 'ทำหน้าตลกให้เพื่อนถ่ายรูป',   '#E69F00', TRUE),
-    ('11111111-1111-4111-8111-000000000001', 'ดื่มน้ำมะนาวเพียว 1 ช็อต',    '#AD1457', TRUE),
-    ('11111111-1111-4111-8111-000000000001', 'พูดชมเพื่อนข้างขวา 3 ข้อ',     '#2E7D32', TRUE),
-    ('11111111-1111-4111-8111-000000000001', 'เลียนแบบท่าซานต้าแจกของ',     '#B71C1C', TRUE);
-
--- 7. Gift Exchange Boxes (#1..#8, no hints) & Active Derangement Batch
--- -----------------------------------------------------------------------------
-INSERT INTO tbl_gift_boxes (box_id, room_id, box_number, giver_id, hint_text)
-VALUES
-    ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 1, '22222222-2222-4222-8222-000000000001', NULL),
-    ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', 2, '22222222-2222-4222-8222-000000000002', NULL),
-    ('77777777-7777-4777-8777-000000000003', '11111111-1111-4111-8111-000000000001', 3, '22222222-2222-4222-8222-000000000003', NULL),
-    ('77777777-7777-4777-8777-000000000004', '11111111-1111-4111-8111-000000000001', 4, '22222222-2222-4222-8222-000000000004', NULL),
-    ('77777777-7777-4777-8777-000000000005', '11111111-1111-4111-8111-000000000001', 5, '22222222-2222-4222-8222-000000000005', NULL),
-    ('77777777-7777-4777-8777-000000000006', '11111111-1111-4111-8111-000000000001', 6, '22222222-2222-4222-8222-000000000006', NULL),
-    ('77777777-7777-4777-8777-000000000007', '11111111-1111-4111-8111-000000000001', 7, '22222222-2222-4222-8222-000000000007', NULL),
-    ('77777777-7777-4777-8777-000000000008', '11111111-1111-4111-8111-000000000001', 8, '22222222-2222-4222-8222-000000000008', NULL);
-
--- Generate active derangement batch atomically using DB helper (guarantees giver_id <> receiver_id)
-SELECT fn_create_derangement_batch('11111111-1111-4111-8111-000000000001');
+-- No sample words, penalties, participants, gifts, photos, votes, costumes, or memories are seeded.
 
 -- 9. Audio Tracks (BGM per scene + SFX including 'fahh') & Scene BGM Map
 -- -----------------------------------------------------------------------------
@@ -206,17 +137,17 @@ VALUES (
     '11111111-1111-4111-8111-000000000001',
     'room.seeded',
     '33333333-3333-4333-8333-000000000001',
-    '{"room_code":"XMAS26","participants":8,"gift_boxes":8}'::jsonb
+    '{"room_code":"XMAS26","participants":1,"gift_boxes":0}'::jsonb
 );
 
 INSERT INTO tbl_audit_logs (room_id, actor_membership_id, action, idempotency_key, target_ref, metadata_json)
 VALUES (
     '11111111-1111-4111-8111-000000000001',
     '33333333-3333-4333-8333-000000000001',
-    'room.seed_prod',
-    'seed-prod-xmas26-v1',
+    'room.seed_prod_empty',
+    'seed-prod-xmas26-v2',
     'XMAS26',
-    '{"schema_version":"v5","host_pin_seeded":true}'::jsonb
+    '{"event_title":"Christmas Memory Night 2026"}'::jsonb
 );
 
 COMMIT;

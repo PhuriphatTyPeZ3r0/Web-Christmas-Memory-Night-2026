@@ -44,7 +44,8 @@ import {
 const DEV_LOCAL_HOST_PIN = '2026';
 const LOCAL_HOST_UNLOCK_KEY = 'cmn26_local_host_unlocked';
 
-const STORAGE_KEY = 'christmas-memory-night-2026-state-v1';
+const STORAGE_KEY = 'christmas-memory-night-2026-state-v2';
+const LEGACY_MOCK_STORAGE_KEY = 'christmas-memory-night-2026-state-v1';
 const BROADCAST_CHANNEL_NAME = 'christmas-memory-sync';
 
 export type PartyAction =
@@ -811,6 +812,9 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
   // Hydrate from localStorage + connect BroadcastChannel + probe live Rust/Axum backend
   useEffect(() => {
     try {
+      // Discard the old prototype fixtures instead of hydrating them into the
+      // now-empty local state. This removal is local to this browser profile.
+      window.localStorage.removeItem(LEGACY_MOCK_STORAGE_KEY);
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed: unknown = JSON.parse(raw);
