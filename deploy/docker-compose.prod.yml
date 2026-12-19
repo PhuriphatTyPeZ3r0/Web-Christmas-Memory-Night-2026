@@ -12,6 +12,11 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       PORT: "8080"
       CORS_ORIGIN: ${CORS_ORIGIN:-https://${SITE_DOMAIN}}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET}
+      GOOGLE_OAUTH_REDIRECT_URI: ${GOOGLE_OAUTH_REDIRECT_URI}
+      HOST_BOOTSTRAP_EMAIL: ${HOST_BOOTSTRAP_EMAIL:-phuriphathem@gmail.com}
+      OAUTH_STATE_SECRET: ${OAUTH_STATE_SECRET:-change-me-32-bytes}
       TV_STAGE_DIR: /app/static/tv-client/dist
       ASSETS_BAKED_DIR: /app/static/assets-baked
       AUDIO_DIR: /app/static/audio
