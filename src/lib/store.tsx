@@ -1050,9 +1050,23 @@ export function PartyProvider({ children }: { children: React.ReactNode }) {
           costumeName: updates.costumeName,
           avatarUrl: updates.avatarUrl,
         });
+        syncLiveMutation(async () => {
+          if (updates.name) {
+            await api.updateParticipant(
+              participantId,
+              { display_name: updates.name },
+              'host'
+            );
+          }
+          await refreshFromBackend();
+        });
       },
       removeParticipant: (participantId) => {
         dispatchLocal({ type: 'REMOVE_PARTICIPANT', participantId });
+        syncLiveMutation(async () => {
+          await api.deleteParticipant(participantId, 'host');
+          await refreshFromBackend();
+        });
       },
       updateCostume: (participantId, costumeName, costumePhotoUrl) => {
         dispatchLocal({

@@ -5,6 +5,7 @@ pub mod game;
 pub mod gifts;
 pub mod health;
 pub mod memories;
+pub mod participants;
 pub mod photos;
 pub mod scene;
 pub mod snapshot;
@@ -41,6 +42,11 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/auth/logout", post(auth::logout_handler))
         .route("/api/me", get(auth::me_handler))
         .route("/api/me/profile", patch(auth::update_profile_handler))
+        .route(
+            "/api/rooms/:code/participants/:participant_id",
+            patch(participants::update_participant_handler)
+                .delete(participants::delete_participant_handler),
+        )
         // Snapshot & Realtime Sync / Replay
         .route("/api/rooms/:code/snapshot", get(snapshot::snapshot_handler))
         .route("/api/rooms/:code/events", get(replay_events_handler))

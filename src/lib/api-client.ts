@@ -720,6 +720,31 @@ export function createRoomApiClient(
         }
       ),
 
+    updateParticipant: (
+      participantId: string,
+      payload: { display_name?: string },
+      scope: AuthScope = 'host'
+    ) =>
+      req<Record<string, unknown>>(
+        `/api/rooms/${code}/participants/${encodeURIComponent(participantId)}`,
+        {
+          method: 'PATCH',
+          scope,
+          idempotent: true,
+          body: payload,
+        }
+      ),
+
+    deleteParticipant: (participantId: string, scope: AuthScope = 'host') =>
+      req<Record<string, unknown>>(
+        `/api/rooms/${code}/participants/${encodeURIComponent(participantId)}`,
+        {
+          method: 'DELETE',
+          scope,
+          idempotent: false,
+        }
+      ),
+
     updateAudioSettings: (payload: {
       bgm_volume?: number;
       sfx_volume?: number;
