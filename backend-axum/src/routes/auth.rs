@@ -15,6 +15,10 @@ use crate::{
     auth::{
         generate_opaque_token, sign_oauth_state, verify_host_pin, verify_oauth_state,
     },
+    idempotency::{
+        commit_with_idempotency, extract_idempotency_key, fetch_idempotent_response,
+        idempotent_replay_response,
+    },
     sync::insert_room_event,
     db::resolve_room,
     error::{AppError, AppResult},
@@ -731,4 +735,175 @@ pub async fn me_handler(
         default_show_on_tv: row.try_get("default_show_on_tv").unwrap_or(false),
         audio_pref_muted: row.try_get("audio_pref_muted").unwrap_or(false),
     }))
+}
+
+// ---------- Profile PATCH ----------
+
+#[derive(Debug, serde::Deserialize)]
+pub struct ProfilePatchRequest {
+    pub display_name: Option<String>,
+    pub pronouns_or_tag: Option<String>,
+    pub costume_title: Option<String>,
+    pub gift_box_number: Option<i32>,
+    pub default_show_on_tv: Option<bool>,
+    pub audio_pref_muted: Option<bool>,
+}
+
+pub async fn update_profile_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<ProfilePatchRequest>,
+) -> AppResult<Response> {
+    // Resolve session from cookie/bearer
+    let raw_token = headers
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| {
+            c.split(';').find_map(|p| {
+                let p = p.trim();
+                p.strip_prefix("xmas_session=").map(|t| t.to_string())
+            })
+        })
+        .or_else(|| crate::auth::extract_bearer_token(&headers))
+        .ok_or_else(|| AppError::unauthorized("Missing session"))?;
+
+    let token_hash = crate::auth::hash_session_token(&raw_token);
+    let sess = sqlx::query(
+        r#"
+        SELECT s.room_id, r.room_code, s.membership_id, m.participant_id
+          FROM tbl_auth_sessions s
+          JOIN tbl_room_memberships m ON m.membership_id = s.membership_id
+          JOIN tbl_rooms r ON r.room_id = s.room_id
+         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+         LIMIT 1
+        "#,
+    )
+    .bind(&token_hash)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::unauthorized("Invalid session"))?;
+
+    let room_id: uuid::Uuid = sess.try_get("room_id")?;
+    let room_code: String = sess.try_get("room_code")?;
+    let membership_id: uuid::Uuid = sess.try_get("membership_id")?;
+    let participant_id: Option<uuid::Uuid> = sess.try_get("participant_id")?;
+
+    let pid = participant_id.ok_or_else(|| AppError::bad_request("Session has no participant"))?;
+
+    // Validate display_name if provided
+    if let Some(name) = body.display_name.as_deref() {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(AppError::bad_request("display_name must be non-empty"));
+        }
+        if trimmed.chars().count() > 60 {
+            return Err(AppError::bad_request("display_name exceeds 60 characters"));
+        }
+    }
+
+    let idem_key = extract_idempotency_key(&headers)?;
+    if let Some(cached) =
+        fetch_idempotent_response(&state.pool, room_id, idem_key.as_deref()).await?
+    {
+        return Ok(idempotent_replay_response(cached));
+    }
+
+    let mut tx = state.pool.begin().await?;
+
+    // Build dynamic update
+    if let Some(name) = body.display_name.as_deref() {
+        let trimmed = name.trim();
+        sqlx::query("UPDATE tbl_participants SET display_name = $1 WHERE participant_id = $2")
+            .bind(trimmed)
+            .bind(pid)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if let Some(v) = body.pronouns_or_tag.as_deref() {
+        sqlx::query("UPDATE tbl_participants SET pronouns_or_tag = $1 WHERE participant_id = $2")
+            .bind(v)
+            .bind(pid)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if let Some(v) = body.costume_title.as_deref() {
+        sqlx::query("UPDATE tbl_participants SET costume_title = $1 WHERE participant_id = $2")
+            .bind(v)
+            .bind(pid)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if let Some(v) = body.gift_box_number {
+        sqlx::query("UPDATE tbl_participants SET gift_box_number = $1 WHERE participant_id = $2")
+            .bind(v)
+            .bind(pid)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if let Some(v) = body.default_show_on_tv {
+        sqlx::query("UPDATE tbl_participants SET default_show_on_tv = $1 WHERE participant_id = $2")
+            .bind(v)
+            .bind(pid)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if let Some(v) = body.audio_pref_muted {
+        sqlx::query("UPDATE tbl_participants SET audio_pref_muted = $1 WHERE participant_id = $2")
+            .bind(v)
+            .bind(pid)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    let envelope = insert_room_event(
+        &mut tx,
+        room_id,
+        &room_code,
+        Some(membership_id),
+        "profile_updated",
+        serde_json::json!({ "participant_id": pid }),
+    )
+    .await?;
+
+    // Build response from updated row
+    let row = sqlx::query(
+        r#"
+        SELECT display_name, email, email_verified, avatar_url, pronouns_or_tag, costume_title,
+               gift_box_number, default_show_on_tv, audio_pref_muted
+          FROM tbl_participants WHERE participant_id = $1
+        "#,
+    )
+    .bind(pid)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let response_body = serde_json::json!({
+        "participant_id": pid,
+        "display_name": row.try_get::<String,_>("display_name").unwrap_or_default(),
+        "pronouns_or_tag": row.try_get::<Option<String>,_>("pronouns_or_tag").ok().flatten(),
+        "costume_title": row.try_get::<Option<String>,_>("costume_title").ok().flatten(),
+        "gift_box_number": row.try_get::<Option<i32>,_>("gift_box_number").ok().flatten(),
+        "default_show_on_tv": row.try_get::<bool,_>("default_show_on_tv").unwrap_or(false),
+        "audio_pref_muted": row.try_get::<bool,_>("audio_pref_muted").unwrap_or(false),
+        "event_seq": envelope.event_seq,
+    });
+
+    let target_ref = pid.to_string();
+    let (resp, committed) = commit_with_idempotency(
+        &state.pool,
+        tx,
+        room_id,
+        Some(membership_id),
+        "profile.update",
+        idem_key.as_deref(),
+        Some(&target_ref),
+        response_body,
+    )
+    .await?;
+
+    if committed {
+        state.hub.publish(envelope).await;
+    }
+
+    Ok(resp)
 }

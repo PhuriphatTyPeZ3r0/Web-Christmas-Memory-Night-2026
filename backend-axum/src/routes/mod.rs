@@ -11,7 +11,7 @@ pub mod snapshot;
 
 use axum::{
     http::{header, HeaderName, HeaderValue, Method},
-    routing::{get, post},
+    routing::{get, patch, post},
     Router,
 };
 use tower_http::{
@@ -40,6 +40,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/auth/google/callback", get(auth::google_callback_handler))
         .route("/api/auth/logout", post(auth::logout_handler))
         .route("/api/me", get(auth::me_handler))
+        .route("/api/me/profile", patch(auth::update_profile_handler))
         // Snapshot & Realtime Sync / Replay
         .route("/api/rooms/:code/snapshot", get(snapshot::snapshot_handler))
         .route("/api/rooms/:code/events", get(replay_events_handler))
