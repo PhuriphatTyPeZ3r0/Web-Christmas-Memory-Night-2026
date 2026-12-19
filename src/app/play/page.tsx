@@ -13,6 +13,7 @@ import {
   Radio,
 } from 'lucide-react';
 import { usePartyStore } from '@/lib/store';
+import { getMe } from '@/lib/api-client';
 import type { SceneId } from '@/lib/types';
 import { DevicePreviewWrapper } from '@/components/ui/DevicePreviewWrapper';
 import { SyncStatusPill } from '@/components/ui/SyncStatusPill';
@@ -66,6 +67,24 @@ function PlayPageInner() {
   const [followTvScene, setFollowTvScene] = useState(true);
   const [manualTab, setManualTab] = useState<PlayTabId>('costume');
   const appliedAsParamRef = React.useRef<string | null>(null);
+
+  // Auto-select the signed-in participant once /api/me resolves
+  useEffect(() => {
+    let cancelled = false;
+    getMe()
+      .then((data) => {
+        if (cancelled) return;
+        if (data.participant_id && state.participants.some((p) => p.id === data.participant_id)) {
+          setActiveParticipantId(data.participant_id);
+        }
+      })
+      .catch(() => {
+        // Not signed in; keep current selection
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.participants]);
 
   // Apply `?as=arm` only once per query param value so manual switching never snaps back
   const asParam = searchParams.get('as');
