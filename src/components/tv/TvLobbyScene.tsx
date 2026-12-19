@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { QrCode, Sparkles, Users } from 'lucide-react';
 import type { Participant } from '@/lib/types';
 import { ParticipantAvatar } from '@/components/ui/ParticipantAvatar';
+import { getGoogleStartUrl } from '@/lib/api-client';
 
 interface TvLobbySceneProps {
   participants: Participant[];
@@ -61,6 +62,8 @@ function DecorativeQrSvg() {
 }
 
 export function TvLobbyScene({ participants, playUrl }: TvLobbySceneProps) {
+  const googleStartUrl = getGoogleStartUrl('XMAS26', '/play');
+  const qrTarget = googleStartUrl;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center" data-enter="">
       {/* Left: Frozen Aurora Title & QR Join Ice Slab */}
@@ -99,7 +102,7 @@ export function TvLobbyScene({ participants, playUrl }: TvLobbySceneProps) {
             </div>
             <p className="text-xs text-aurora-muted">เปิดลิงก์นี้บนมือถือหรือแท็บใหม่:</p>
             <code className="block rounded-xl bg-aurora-sky/85 border border-aurora-rim/25 px-3 py-2 text-xs font-bold text-aurora-snow break-all">
-              {playUrl}
+              {qrTarget}
             </code>
             <p className="text-[11px] font-semibold text-aurora-gold">
               รหัสห้อง: XMAS26 • ซิงก์แบบเรียลไทม์

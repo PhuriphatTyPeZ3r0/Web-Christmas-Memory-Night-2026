@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Delete, Home, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { SyncStatusPill } from '@/components/ui/SyncStatusPill';
+import { getGoogleStartUrl, getMe } from '@/lib/api-client';
 
 interface HostPinLockProps {
   roomCode: string;
@@ -23,6 +24,17 @@ export function HostPinLock({
   const [pin, setPin] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hostViaGoogle, setHostViaGoogle] = useState(false);
+
+  useEffect(() => {
+    getMe()
+      .then((me) => {
+        if (me.role === 'host') setHostViaGoogle(true);
+      })
+      .catch(() => {
+        // Not signed in; keep PIN flow.
+      });
+  }, []);
 
   const submitPin = useCallback(
     async (candidate: string) => {
@@ -120,6 +132,22 @@ export function HostPinLock({
                 Dev PIN: 2026
               </div>
             </div>
+
+            {hostViaGoogle && (
+              <p className="text-center text-xs font-bold text-aurora-emerald">
+                ยืนยันเป็น Host ผ่าน Google แล้ว (PIN เป็นตัวเลือกเสริม)
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                window.location.href = getGoogleStartUrl(roomCode, '/host');
+              }}
+              className="tactile-btn w-full min-h-[44px] rounded-2xl bg-aurora-navy/85 hover:bg-aurora-navy border border-aurora-rim/25 text-xs font-bold text-aurora-snow"
+            >
+              เข้าสู่ระบบด้วย Google
+            </button>
 
             {/* 4-Digit Crystal PIN Dots */}
             <div

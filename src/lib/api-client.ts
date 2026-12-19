@@ -127,6 +127,22 @@ export interface AuthSessionResponse {
   scope: string;
 }
 
+export interface MeResponse {
+  participant_id: string | null;
+  membership_id: string;
+  role: string;
+  scope: string;
+  display_name: string;
+  email: string | null;
+  email_verified: boolean;
+  avatar_url: string | null;
+  pronouns_or_tag: string | null;
+  costume_title: string | null;
+  gift_box_number: number | null;
+  default_show_on_tv: boolean;
+  audio_pref_muted: boolean;
+}
+
 export interface RoomInfoDto {
   room_id: string;
   room_code: string;
@@ -1099,4 +1115,60 @@ export function mapSfxKindToTrackTitle(kind: SfxKind): string {
     case 'wheelTick':
       return 'wheel_tick';
   }
+}
+
+// ============================================================================
+// Google OAuth / Profile helpers
+// ============================================================================
+
+export function getGoogleStartUrl(roomCode: string = DEFAULT_ROOM_CODE, next = '/play'): string {
+  const base = getApiBaseUrl().replace(/\/+$/, '');
+  return `${base}/api/auth/google/start?room=${encodeURIComponent(roomCode.toUpperCase())}&next=${encodeURIComponent(next)}`;
+}
+
+export async function getMe(baseUrl: string = getApiBaseUrl()): Promise<MeResponse> {
+  const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/me`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  const text = await res.text();
+  const parsed = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new ApiError(res.status, (parsed as any)?.error ?? `HTTP ${res.status}`, parsed);
+  return parsed as MeResponse;
+}
+
+export async function updateMyProfile(
+  payload: Partial<{
+    display_name: string;
+    pronouns_or_tag: string;
+    costume_title: string;
+    gift_box_number: number;
+    default_show_on_tv: boolean;
+    audio_pref_muted: boolean;
+  }>,
+  baseUrl: string = getApiBaseUrl(),
+  idempotencyKey?: string
+): Promise<Record<string, unknown>> {
+  const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/me/profile`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey ?? generateIdempotencyKey(),
+    },
+    body: JSON.stringify(payload),
+  });
+  const text = await res.text();
+  const parsed = text ? JSON.parse(text) : null;
+  if (!res.ok) throw new ApiError(res.status, (parsed as any)?.error ?? `HTTP ${res.status}`, parsed);
+  return parsed as Record<string, unknown>;
+}
+
+export async function logoutSession(baseUrl: string = getApiBaseUrl()): Promise<void> {
+  await fetch(`${baseUrl.replace(/\/+$/, '')}/api/auth/logout`, {
+    method: 'POST',
+    credentials: 'include',
+  });
 }
